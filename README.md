@@ -2,6 +2,10 @@
 
 面向平板的高中物理模拟网页。第一版：平抛运动。
 
+在线网站：https://xgswz.github.io/physics-lab/ 。首页展示实验目录，点击模型卡片进入实验；顶部“实验目录”或站名可返回首页。
+
+平抛模型直达网址：https://xgswz.github.io/physics-lab/#/experiment/projectile 。目录与模型都支持离线使用。
+
 ## 功能
 
 - 水平初速度 0–30 m/s（步长 0.5）；抛出高度 1–50 m（步长 1）。
@@ -59,11 +63,12 @@ npm run preview
   name: '单摆',
   category: '力学',
   description: '描述这个实验可以观察什么。',
+  preview: 'pendulum-preview.svg', // 可选；预览图放在 public/ 中
   mount: mountPendulum
 }
 ```
 
-`mount(root)` 返回清理函数，负责释放动画和全局事件。模型独立实现自己的参数与演示，共用实验选择、帮助入口和离线缓存。当前构建会缓存所有已打包资源；模型很多时可再改为按需下载。
+`mount(root)` 返回清理函数，负责释放动画和全局事件。注册后模型会自动显示在网站首页对应分类中，并获得 `#/experiment/<id>` 独立链接。模型独立实现自己的参数与演示，共用实验选择、帮助入口和离线缓存。当前构建会缓存所有已打包资源；模型很多时可再改为按需下载。
 
 ## 验证
 

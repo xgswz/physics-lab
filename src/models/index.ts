@@ -5,6 +5,7 @@ export interface Experiment {
   name: string;
   category: string;
   description: string;
+  preview?: string;
   mount: (root: HTMLElement) => () => void;
 }
 
@@ -12,5 +13,6 @@ export interface Experiment {
 export const experiments: Experiment[] = [{
   id: 'projectile', name: '平抛运动', category: '力学',
   description: '改变初速度与高度，观察运动如何变化。',
+  preview: 'projectile-preview.svg',
   mount: mountProjectile
 }];

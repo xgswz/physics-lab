@@ -10,7 +10,7 @@ test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()); });
-  await page.goto('/');
+  await page.goto('/#/experiment/projectile');
   await expect(page.getByRole('heading', { name: '平抛运动', exact: true })).toBeVisible();
   (page as Page & { labErrors: string[] }).labErrors = errors;
 });
@@ -105,7 +105,7 @@ test('offline reload and a new page work after actual service-worker caching', a
   await page.getByRole('button', { name: '暂停', exact: true }).tap();
   await shot(page, '09-offline');
   const offlinePage = await context.newPage();
-  await offlinePage.goto('/');
+  await offlinePage.goto('/#/experiment/projectile');
   await expect(offlinePage.getByRole('heading', { name: '平抛运动', exact: true })).toBeVisible();
   await offlinePage.close();
   await context.setOffline(false);
@@ -121,7 +121,7 @@ test('help explains offline requirements and can close', async ({ page }) => {
 });
 
 test('GitHub Pages style subdirectory supports assets, manifest, and offline reopen', async ({ page, context }) => {
-  const url = 'http://127.0.0.1:4174/physics-lab/';
+  const url = 'http://127.0.0.1:4174/physics-lab/#/experiment/projectile';
   await page.goto(url);
   await expect(page.getByRole('heading', { name: '平抛运动', exact: true })).toBeVisible();
   await expect(page.locator('#offline-status')).toHaveText('离线已就绪');
@@ -138,4 +138,58 @@ test('GitHub Pages style subdirectory supports assets, manifest, and offline reo
   await expect(page.locator('#run-status')).toHaveText('运动中');
   await context.setOffline(false);
   await shot(page, '11-subdirectory-deployment');
+});
+
+test('website homepage lists real models and links to the working experiment', async ({ page }) => {
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '平抛运动', exact: true })).toBeVisible();
+  await expect(page.getByAltText('平抛运动示意图')).toBeVisible();
+  await shot(page, '14-website-home');
+  await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
+  await expect(page).toHaveURL(/#\/experiment\/projectile$/);
+  await page.getByRole('button', { name: '开始实验', exact: true }).tap();
+  await expect(page.locator('#run-status')).toHaveText('运动中');
+  await page.getByRole('link', { name: '物理实验室首页' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole('button', { name: '开始实验', exact: true })).toBeVisible();
+  await expect(page.locator('#run-status')).toHaveText('准备就绪');
+  await page.reload();
+  await expect(page.getByRole('button', { name: '开始实验', exact: true })).toBeVisible();
+});
+
+test('offline homepage and model navigation remain usable after closing the page', async ({ page, context }) => {
+  await page.goto('/');
+  await expect(page.locator('#offline-status')).toHaveText('离线已就绪');
+  await page.reload();
+  await context.setOffline(true);
+  await page.reload();
+  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
+  await page.getByRole('button', { name: '开始实验', exact: true }).tap();
+  await expect(page.locator('#run-status')).toHaveText('运动中');
+  await page.getByRole('link', { name: '物理实验室首页' }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await shot(page, '15-home-offline');
+  await context.setOffline(false);
+});
+
+for (const size of [{ width: 820, height: 1180, name: 'tablet' }, { width: 390, height: 844, name: 'phone' }]) {
+  test(`homepage layout: ${size.name}`, async ({ page }) => {
+    await page.setViewportSize(size);
+    await page.goto('/');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
+    await expect(page.getByRole('button', { name: '开始实验', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: '物理实验室首页' }).tap();
+    await shot(page, `16-home-${size.name}`);
+  });
+}
+
+test('unknown model URL offers a route back to the directory', async ({ page }) => {
+  await page.goto('/#/experiment/unknown');
+  await expect(page.getByRole('heading', { name: '未找到这个模型' })).toBeVisible();
+  await page.getByRole('link', { name: '返回实验目录', exact: true }).tap();
+  await expect(page.getByRole('link', { name: '进入平抛运动实验' })).toBeVisible();
 });

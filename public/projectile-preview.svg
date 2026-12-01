@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="220" viewBox="0 0 400 220">
+  <rect width="400" height="220" fill="#f0f6f5"/>
+  <g stroke="#dfe9e6" stroke-width="1"><path d="M50 40H350M50 80H350M50 120H350M50 160H350M100 32V176M150 32V176M200 32V176M250 32V176M300 32V176M350 32V176"/></g>
+  <path d="M50 30V176H354" fill="none" stroke="#9dafa8" stroke-width="1.5"/>
+  <path d="M50 46Q200 46 350 176" fill="none" stroke="#147d70" stroke-width="2.5"/>
+  <path d="M50 78.5H200V176" fill="none" stroke="#94a8a0" stroke-dasharray="4 5"/>
+  <circle cx="200" cy="78.5" r="7" fill="#147d70" stroke="white" stroke-width="2"/>
+  <circle cx="50" cy="78.5" r="4" fill="#c17a22"/><circle cx="200" cy="176" r="4" fill="#3079b3"/>
+  <text x="54" y="203" fill="#63717b" font-family="sans-serif" font-size="14">水平匀速 · 竖直自由落体</text>
+</svg>

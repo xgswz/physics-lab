@@ -1,38 +1,58 @@
 import './style.css';
 import { registerSW } from 'virtual:pwa-register';
 import { experiments } from './models';
+import { renderHome } from './home';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="site-header">
-    <div class="brand"><span class="brand-mark" aria-hidden="true">物</span><span>物理实验室</span></div>
-    <div class="header-actions"><span id="offline-status" role="status">正在准备离线资源</span><button class="quiet-button" id="help-button">使用说明</button></div>
+    <a class="brand" href="#/" aria-label="物理实验室首页"><span class="brand-mark" aria-hidden="true">物</span><span>物理实验室</span></a>
+    <div class="header-actions"><a class="directory-link" href="#/">实验目录</a><span id="offline-status" role="status">正在准备离线资源</span><button class="quiet-button" id="help-button">使用说明</button></div>
   </header>
-  <main>
-    <div class="page-heading"><div><h1 id="experiment-title"></h1><p id="experiment-description"></p></div>
-      <label class="model-picker">实验模型<select id="experiment-picker" aria-label="实验模型">${experiments.map(m => `<option value="${m.id}">${m.category} · ${m.name}</option>`).join('')}</select></label>
-    </div>
-    <div id="experiment-root"></div>
-    <footer>理想模型 · 忽略空气阻力 · 重力加速度 g = 9.8 m/s²</footer>
-  </main>
+  <main id="page-root"></main>
   <dialog id="help-dialog"><div class="dialog-heading"><h2>使用说明</h2><button id="close-help" class="quiet-button">关闭</button></div>
-    <ol><li>拖动初速度与高度滑块，或直接输入数值。</li><li>点击“开始实验”，可暂停、慢放或拖动进度观察。</li><li>调整参数后，灰色虚线会保留上一组轨迹；两条轨迹共用同一坐标比例。</li><li>开启“运动分解”，观察水平匀速运动与竖直自由落体。</li></ol>
+    <ol><li>在实验目录中选择模型，点击“进入实验”。随时可通过顶部“实验目录”返回首页。</li><li>拖动初速度与高度滑块，或直接输入数值。</li><li>点击“开始实验”，可暂停、慢放或拖动进度观察。</li><li>调整参数后，灰色虚线会保留上一组轨迹；两条轨迹共用同一坐标比例。</li><li>开启“运动分解”，观察水平匀速运动与竖直自由落体。</li></ol>
     <h3>在 iPad 上离线使用</h3><p>先联网打开，等待顶部显示“离线已就绪”。建议在 Safari 中通过“分享”选择“添加到主屏幕”，再打开一次并确认离线状态。</p>
     <p>关闭页面后断网重开即可验证。清理网站数据或系统回收缓存后，需要重新联网。新模型和版本更新也需要联网下载。</p>
     <button class="primary-button" id="update-button" hidden>更新并重新打开</button>
   </dialog>`;
 
-const picker = document.querySelector<HTMLSelectElement>('#experiment-picker')!;
 let dispose: (() => void) | undefined;
-function openModel(id: string) {
-  const model = experiments.find(m => m.id === id) ?? experiments[0];
+function renderRoute() {
   dispose?.();
-  document.querySelector('#experiment-title')!.textContent = model.name;
-  document.querySelector('#experiment-description')!.textContent = model.description;
+  dispose = undefined;
+  const page = document.querySelector<HTMLElement>('#page-root')!;
+  const route = location.hash || '#/';
+  const directory = document.querySelector<HTMLAnchorElement>('.directory-link')!;
+  directory.removeAttribute('aria-current');
+  if (route === '#/' || route === '#') {
+    document.title = '高中物理实验 · 物理实验室';
+    directory.setAttribute('aria-current', 'page');
+    renderHome(page);
+    return;
+  }
+  const model = experiments.find(m => route === `#/experiment/${m.id}`);
+  if (!model) {
+    document.title = '未找到模型 · 物理实验室';
+    page.innerHTML = '<section class="library-intro"><h1>未找到这个模型</h1><p>请返回实验目录，选择已上线的模型。</p><a class="model-entry" href="#/">返回实验目录</a></section>';
+    return;
+  }
+  page.innerHTML = `<nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span aria-hidden="true">/</span><span>${model.category}</span></nav>
+    <div class="page-heading"><div><h1 id="experiment-title" tabindex="-1">${model.name}</h1><p>${model.description}</p></div>
+      <label class="model-picker">实验模型<select id="experiment-picker" aria-label="实验模型">${experiments.map(m => `<option value="${m.id}" ${m.id === model.id ? 'selected' : ''}>${m.category} · ${m.name}</option>`).join('')}</select></label>
+    </div><div id="experiment-root"></div>
+    <footer>理想模型 · 忽略空气阻力 · 重力加速度 g = 9.8 m/s²</footer>`;
   document.title = `${model.name} · 物理实验室`;
   dispose = model.mount(document.querySelector('#experiment-root')!);
+  document.querySelector<HTMLSelectElement>('#experiment-picker')!.addEventListener('change', event => {
+    location.hash = `/experiment/${(event.currentTarget as HTMLSelectElement).value}`;
+  });
 }
-picker.addEventListener('change', () => openModel(picker.value));
-openModel(picker.value);
+window.addEventListener('hashchange', () => {
+  renderRoute();
+  document.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+});
+renderRoute();
 
 const help = document.querySelector<HTMLDialogElement>('#help-dialog')!;
 document.querySelector('#help-button')!.addEventListener('click', () => help.showModal());
@@ -60,6 +80,9 @@ const updateSW = registerSW({
   onRegisteredSW(_url, registration) {
     if (registration?.active && !registration.installing) cached = true;
     showOfflineStatus();
+    // Navigation can replace the page that started installation. Observe the
+    // actual registration, even when Workbox treats that install as external.
+    void navigator.serviceWorker.ready.then(() => { cached = true; showOfflineStatus(); });
   },
   onRegisterError() { offlineStatus.textContent = '离线准备失败，请联网刷新'; }
 });
