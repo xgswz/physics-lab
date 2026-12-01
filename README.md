@@ -1,1 +1,78 @@
-# physics-lab
+# 物理实验室
+
+面向平板的高中物理模拟网页。第一版：平抛运动。
+
+## 功能
+
+- 水平初速度 0–30 m/s（步长 0.5）；抛出高度 1–50 m（步长 1）。
+- 固定 g = 9.8 m/s²，忽略空气阻力，使用解析公式计算。
+- 当前轨迹、上一组参数的轨迹对比，两轴采用相同的米/像素比例。
+- 水平匀速与竖直自由落体的投影分解，可开关。
+- 开始、暂停、继续、慢放、拖动进度、重置与恢复默认。
+- 自适应平板横屏、竖屏；首次在线缓存完成后支持离线打开。
+
+## 在电脑上预览
+
+已附构建产物 `dist/`。电脑安装 Node.js 24 后，双击 `启动预览.cmd`，按提示在浏览器中打开地址即可。预览期间保持终端窗口开启，无需重新安装开发依赖。
+
+如果修改源码，需要重新构建。首次打开终端，进入本目录后运行：
+
+```sh
+npm ci
+npm run build
+npm run preview
+```
+
+打开终端显示的 Local 地址。生产预览才包含离线功能；`npm run dev` 用于开发。
+
+不能通过直接双击 `dist/index.html` 验证离线网页；需要通过 HTTP 本地预览或 HTTPS 网站打开。
+
+## 免费发布到 GitHub Pages
+
+项目已附 `.github/workflows/deploy.yml`，无需购买域名或租服务器。
+
+1. 登录 GitHub，新建一个公开仓库，例如 `physics-lab`。
+2. 把本目录里的源码上传到仓库根目录，包括 `.github` 文件夹和 `package-lock.json`；不要上传 `node_modules`。
+3. 仓库的 Settings → Pages → Build and deployment → Source 选择 GitHub Actions。
+4. 打开 Actions → Publish physics lab，选择 Run workflow；也可以在完成设置后提交一次代码触发。
+5. 构建和发布完成后，在 Pages 页面打开它提供的 HTTPS 网址。通常格式为 `https://你的用户名.github.io/physics-lab/`。
+6. 在实际使用的大陆网络与 iPad 上验证访问。免费托管不保证你的网络一定能顺畅访问，可保留相同源码和构建产物迁移到其他静态托管。
+
+官方说明：https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages
+
+## 在 iPad 上离线使用
+
+1. 用 Safari 联网打开已发布的 HTTPS 网址。
+2. 等待页面顶部显示“离线已就绪”。
+3. 建议通过 Safari 的分享菜单“添加到主屏幕”，再从图标打开一次，确认离线状态。
+4. 关闭网页，断网后重新打开，确认模型能运行。
+
+离线资源存在于当前浏览器/网页应用的存储中。清理网站数据、系统回收缓存后，需要重新联网。新增模型和更新也需联网下载。页面有新版本时会提示，在“使用说明”中主动更新，避免实验中途重载。
+
+## 增加模型
+
+在 `src/models/` 中新增模型计算和界面模块，然后在 `src/models/index.ts` 注册：
+
+```ts
+{
+  id: 'pendulum',
+  name: '单摆',
+  category: '力学',
+  description: '描述这个实验可以观察什么。',
+  mount: mountPendulum
+}
+```
+
+`mount(root)` 返回清理函数，负责释放动画和全局事件。模型独立实现自己的参数与演示，共用实验选择、帮助入口和离线缓存。当前构建会缓存所有已打包资源；模型很多时可再改为按需下载。
+
+## 验证
+
+```sh
+npm test
+npm run build
+npm run test:browser
+```
+
+浏览器测试默认使用 Windows 本机 Edge。其他电脑可先运行 `npx playwright install chromium`，再移除 `playwright.config.ts` 中的 `channel: 'msedge'`。测试截图位于 `screenshots/`。
+
+真正的 iPad Safari、添加到主屏幕后关闭重开，以及中国大陆网络访问需要在实际设备上复核。
