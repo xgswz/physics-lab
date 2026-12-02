@@ -30,9 +30,9 @@ export interface SpringDropState {
 export const GRAVITY = 9.8;
 export const DEFAULT_SPRING_DROP_PARAMETERS: SpringDropParameters = { mass: 1, height: 0.5, stiffness: 100 };
 export const SPRING_DROP_PARAMETER_LIMITS = {
-  mass: { min: 0.1, max: 2, step: 0.1 },
+  mass: { min: 1, max: 10, step: 0.1 },
   height: { min: 0, max: 1, step: 0.05 },
-  stiffness: { min: 50, max: 500, step: 10 },
+  stiffness: { min: 10, max: 300, step: 10 },
 };
 export const defaults = DEFAULT_SPRING_DROP_PARAMETERS;
 export const limits = SPRING_DROP_PARAMETER_LIMITS;

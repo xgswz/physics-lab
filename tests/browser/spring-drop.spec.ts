@@ -75,7 +75,7 @@ test('parameter changes affect compression and zero-height release remains physi
   await expect(page.locator('#spring-acceleration-value')).toHaveText('9.80 m/s² 向上');
   await page.getByLabel('小球质量数值').fill('0');
   await page.getByLabel('小球质量数值').press('Tab');
-  await expect(page.getByLabel('小球质量数值')).toHaveValue('0.1');
+  await expect(page.getByLabel('小球质量数值')).toHaveValue('1');
 });
 
 test('directory, model picker and help select the correct experiment', async ({ page }) => {
@@ -121,7 +121,7 @@ test('spring model reopens and runs offline including Pages subdirectory', async
 });
 
 test('force arrows remain fully visible for a light ball on a stiff spring at zero height', async ({ page }) => {
-  for (const [label, value] of [['小球质量数值', '0.1'], ['下落高度数值', '0'], ['劲度系数数值', '500']]) {
+  for (const [label, value] of [['小球质量数值', '1'], ['下落高度数值', '0'], ['劲度系数数值', '300']]) {
     await page.getByLabel(label).fill(value);
     await page.getByLabel(label).press('Tab');
   }
@@ -134,4 +134,49 @@ test('force arrows remain fully visible for a light ball on a stiff spring at ze
     });
   });
   expect(visible).toBe(true);
+});
+
+test('requested ranges accept 10 kg and 10 N/m without the ball or spring crossing the ground', async ({ page }) => {
+  await expect(page.getByLabel('小球质量数值')).toHaveAttribute('min', '1');
+  await expect(page.getByLabel('小球质量数值')).toHaveAttribute('max', '10');
+  await expect(page.getByLabel('劲度系数数值')).toHaveAttribute('min', '10');
+  await expect(page.getByLabel('劲度系数数值')).toHaveAttribute('max', '300');
+  for (const [label, value] of [['小球质量数值', '10'], ['下落高度数值', '1'], ['劲度系数数值', '10']]) {
+    await page.getByLabel(label).fill(value);
+    await page.getByLabel(label).press('Tab');
+    await expect(page.getByLabel(label)).toHaveValue(value);
+  }
+  await page.getByRole('button', { name: '最大压缩', exact: true }).tap();
+  // From energy: 5*x^2 = 98*(1+x), giving x = 20.553604... m.
+  await expect(page.locator('#spring-compression-value')).toHaveText('20.554 m');
+  await expect(page.locator('#spring-acceleration-value')).toHaveText('10.75 m/s² 向上');
+  const contained = await page.locator('#spring-stage').evaluate(svg => {
+    const coil = (svg.querySelector('#spring-coil') as SVGGraphicsElement).getBBox();
+    const ball = (svg.querySelector('#spring-ball') as SVGGraphicsElement).getBBox();
+    return coil.height > 0 && coil.y > 0 && ball.y >= 0 && ball.y + ball.height < coil.y + coil.height;
+  });
+  expect(contained).toBe(true);
+  await capture(page, '25-spring-expanded-range');
+});
+
+test('all expanded range corners keep forces inside the visible diagram', async ({ page }) => {
+  for (const mass of ['1', '10']) for (const height of ['0', '1']) for (const stiffness of ['10', '300']) {
+    for (const [label, value] of [['小球质量数值', mass], ['下落高度数值', height], ['劲度系数数值', stiffness]]) {
+      await page.getByLabel(label).fill(value);
+      await page.getByLabel(label).press('Tab');
+    }
+    for (const moment of ['刚接触', '弹力 = 重力', '最大压缩']) {
+      await page.getByRole('button', { name: moment, exact: true }).tap();
+      const visible = await page.locator('#spring-stage').evaluate(svg => {
+        const bounds = (svg as SVGSVGElement).viewBox.baseVal;
+        return ['spring-gravity-arrow', 'spring-elastic-arrow', 'spring-net-arrow', 'spring-ball', 'spring-coil'].every(id => {
+          const node = svg.querySelector(`#${id}`) as SVGGraphicsElement;
+          if (node.tagName.toLowerCase() === 'path' && !node.getAttribute('d')) return true;
+          const box = node.getBBox();
+          return box.y >= bounds.y && box.y + box.height <= bounds.y + bounds.height;
+        });
+      });
+      expect(visible, `m=${mass}, h=${height}, k=${stiffness}, ${moment}`).toBe(true);
+    }
+  }
 });

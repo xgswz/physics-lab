@@ -35,7 +35,7 @@ export function mountSpringDrop(root: HTMLElement) {
           <path id="spring-gravity-arrow" stroke="#3079b3" stroke-width="3" marker-end="url(#weight-arrow)"/>
           <path id="spring-elastic-arrow" stroke="#c17a22" stroke-width="3" marker-end="url(#elastic-arrow)"/>
           <path id="spring-net-arrow" stroke="#775aa5" stroke-width="3" marker-end="url(#net-arrow)"/>
-          <text x="145" y="447" text-anchor="middle" fill="#63717b" font-size="18">弹簧下端固定</text>
+          <text x="210" y="447" text-anchor="middle" fill="#63717b" font-size="18">下端固定 · 示意图随参数缩放</text>
         </svg>
         <div class="spring-readings" aria-label="实时物理量">
           <dl>
@@ -76,12 +76,15 @@ export function mountSpringDrop(root: HTMLElement) {
 
   function render() {
     const state = stateAt(params, time);
-    const scale = 340 / (2 + params.height + 0.16);
+    // Use a sufficiently long ideal spring throughout the selected run. Its
+    // natural length does not enter the dynamics, but must exceed compression.
+    const naturalLength = Math.max(2, summary.maxCompression * 1.25);
+    const scale = 340 / (naturalLength + params.height + 0.16);
     const ground = 402;
-    const naturalTop = ground - 2 * scale;
-    const releaseY = ground - (2 + params.height) * scale - 14;
-    const top = ground - (2 - state.compression) * scale;
-    const ballY = ground - (2 - state.displacement) * scale - 14;
+    const naturalTop = ground - naturalLength * scale;
+    const releaseY = ground - (naturalLength + params.height) * scale - 14;
+    const top = ground - (naturalLength - state.compression) * scale;
+    const ballY = ground - (naturalLength - state.displacement) * scale - 14;
     el('spring-ball').setAttribute('cy', `${ballY}`);
     el('spring-release-mark').setAttribute('cy', `${releaseY}`);
     el('spring-top').setAttribute('d', `M112 ${top}H178`);

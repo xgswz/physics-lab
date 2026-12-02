@@ -96,7 +96,7 @@ test('zero release height starts in contact and compresses by twice mg/k', () =>
 });
 
 test('mechanical energy is conserved and the signed forces obey F = ma', () => {
-  for (const parameters of [reference, DEFAULT_SPRING_DROP_PARAMETERS, { mass: 0.1, height: 0, stiffness: 500 }]) {
+  for (const parameters of [reference, DEFAULT_SPRING_DROP_PARAMETERS, { mass: 10, height: 1, stiffness: 10 }]) {
     const result = summarize(parameters);
     const initialEnergy = parameters.mass * 9.8 * parameters.height;
     for (let sample = 0; sample <= 200; sample += 1) {
@@ -137,7 +137,7 @@ test('contact is continuous and out-of-range times clamp to release or first max
   assert.deepEqual(stateAt(reference, 100), stateAt(reference, summarize(reference).endTime));
 });
 
-test('all control-range corners remain finite and fit the 2 m natural spring', () => {
+test('expanded control-range corners remain finite and conserve energy', () => {
   const limits = SPRING_DROP_PARAMETER_LIMITS;
   for (const mass of [limits.mass.min, limits.mass.max]) {
     for (const height of [limits.height.min, limits.height.max]) {
@@ -145,17 +145,22 @@ test('all control-range corners remain finite and fit the 2 m natural spring', (
         const parameters = { mass, height, stiffness };
         const result = summarize(parameters);
         assert.ok(Object.values(result).every(Number.isFinite));
-        assert.ok(result.maxCompression < 2);
         assert.ok(result.contactTime < result.equilibriumTime && result.equilibriumTime < result.endTime);
         for (let sample = 0; sample <= 100; sample += 1) {
           const state = stateAt(parameters, result.endTime * sample / 100);
           for (const value of Object.values(state)) if (typeof value === 'number') assert.ok(Number.isFinite(value));
           assert.ok(state.compression >= 0 && state.compression <= result.maxCompression + 1e-12);
+          const energy = 0.5 * mass * state.velocity ** 2 + 0.5 * stiffness * state.compression ** 2 - mass * 9.8 * state.displacement;
+          close(energy, mass * 9.8 * height, 1e-8);
         }
       }
     }
   }
-  // Worst case from energy: kx^2/2 = mg(h+x), with m=2, h=1, k=50.
-  close(summarize({ mass: 2, height: 1, stiffness: 50 }).maxCompression, 0.392 + Math.sqrt(0.937664));
+  // Independent energy root: 5*x^2 = 98*(1+x), for m=10,h=1,k=10.
+  const worst = summarize({ mass: 10, height: 1, stiffness: 10 });
+  close(worst.maxCompression, 9.8 + Math.sqrt(115.64));
+  const maximum = stateAt({ mass: 10, height: 1, stiffness: 10 }, worst.endTime);
+  close(maximum.velocity, 0);
+  close(maximum.acceleration, -Math.sqrt(115.64));
   assert.equal(GRAVITY, 9.8);
 });
