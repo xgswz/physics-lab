@@ -1,7 +1,7 @@
 import {
   defaults, limits, DURATION, initialState, advanceState, forceComponents, type MotionState
 } from './constant-force';
-import { createViewport } from '../viewport';
+import { createViewport, viewportTools } from '../viewport';
 
 export function mountConstantForce(root: HTMLElement) {
   root.innerHTML = `
@@ -9,7 +9,7 @@ export function mountConstantForce(root: HTMLElement) {
     <div class="experiment-panel">
       <div class="stage-heading"><h2>运动观察</h2><span id="force-status" role="status">准备就绪</span></div>
       <div class="legend force-legend"><span><i class="line"></i>运动轨迹</span><span><i class="line velocity-line"></i>速度方向</span><span><i class="line external-line"></i>外力方向</span></div>
-      <div class="viewport-tools"><span id="force-pan-hint">每格 5 m · 拖动画面查看轨迹</span><div><button id="force-home" class="quiet-button">回到起点</button><button id="force-locate" class="quiet-button">定位小球</button></div></div>
+      ${viewportTools('force')}
       <svg id="force-stage" viewBox="0 0 900 520" role="img" aria-describedby="force-pan-hint" aria-label="小球运动轨迹，向右为 x 正方向，向上为 y 正方向，两轴单位均为米；可拖动或用方向键平移视野">
         <title>外力与曲线运动</title><desc>轨迹随小球运动保留；实时改变外力只改变加速度，不会使位置或速度跳变。</desc>
         <defs>
@@ -61,22 +61,23 @@ export function mountConstantForce(root: HTMLElement) {
   const scale = 10, left = 82, right = 840, top = 38;
   const origin = () => ({ x: (left + right) / 2, y: (top + viewHeight - 60) / 2 });
   const viewport = createViewport(stage, {
-    scale, origin,
-    home: () => ({ x: (origin().x - left - 75) / scale, y: (viewHeight - 60 - 75 - origin().y) / scale }),
+    scale, origin, controls: el<HTMLElement>('force-view-controls'),
+    home: currentScale => ({ x: (origin().x - left - 75) / currentScale, y: (viewHeight - 60 - 75 - origin().y) / currentScale }),
     onChange: render
   });
   const { sx, sy } = viewport;
 
   function render() {
     const bottom = viewHeight - 60;
+    const scale = viewport.scale;
     const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
     const minY = (sy(0) - bottom) / scale, maxY = (sy(0) - top) / scale;
-    const step = 5;
+    const step = viewport.gridSize;
     el('force-plot-area').setAttribute('height', `${bottom - top}`);
     let grid = '', ticks = '';
     for (let x = Math.ceil(minX / step) * step; x <= maxX; x += step) {
       grid += `<path d="M${sx(x)} ${top}V${bottom}" stroke="${Math.abs(x) < step / 100 ? '#a7b5b9' : '#edf0f2'}"/>`;
-      ticks += `<text x="${sx(x)}" y="${bottom + 25}" text-anchor="middle">${tickLabel(x)}</text>`;
+      if (tickLabel(x).length < 5 || Math.round(x / step) % 2 === 0) ticks += `<text x="${sx(x)}" y="${bottom + 25}" text-anchor="middle">${tickLabel(x)}</text>`;
     }
     for (let y = Math.ceil(minY / step) * step; y <= maxY; y += step) {
       grid += `<path d="M${left} ${sy(y)}H${right}" stroke="${Math.abs(y) < step / 100 ? '#a7b5b9' : '#edf0f2'}"/>`;
@@ -109,7 +110,7 @@ export function mountConstantForce(root: HTMLElement) {
     if (el('force-status').textContent !== status) el('force-status').textContent = status;
     el('force-motion-note').textContent = motionNote(state, fx, fy);
     const inView = sx(state.x) >= left + 10 && sx(state.x) <= right - 10 && sy(state.y) >= top + 10 && sy(state.y) <= bottom - 10;
-    el('force-view-status').textContent = inView ? '坐标比例固定 · 箭头仅表示方向' : '小球已移出视野，可拖动画面或点击“定位小球”。';
+    el('force-view-status').textContent = inView ? '坐标比例由你设定 · 箭头仅表示方向' : '小球已移出视野，可拖动画面、缩小或点击“定位小球”。';
   }
   function stop() { running = false; cancelAnimationFrame(frame); lastTimestamp = 0 }
   function reset() {
@@ -161,7 +162,7 @@ export function mountConstantForce(root: HTMLElement) {
   el('force-reset').addEventListener('click', reset);
   el('force-home').addEventListener('click', () => viewport.home());
   el('force-locate').addEventListener('click', () => viewport.centerOn(state.x, state.y));
-  el('force-restore').addEventListener('click', () => { params = { ...defaults }; playbackSpeed.value = '1'; syncInputs(); reset(); viewport.home() });
+  el('force-restore').addEventListener('click', () => { params = { ...defaults }; playbackSpeed.value = '1'; syncInputs(); reset(); viewport.reset() });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
   document.addEventListener('visibilitychange', onVisibility);
   let sized = false;

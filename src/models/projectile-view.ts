@@ -1,5 +1,5 @@
 import { defaults, limits, flightTime, position, range, trajectory, type ProjectileParams } from './projectile';
-import { createViewport } from '../viewport';
+import { createViewport, viewportTools } from '../viewport';
 
 export function mountProjectile(root: HTMLElement) {
   root.innerHTML = `
@@ -7,7 +7,7 @@ export function mountProjectile(root: HTMLElement) {
     <div class="experiment-panel">
       <div class="stage-heading"><h2>运动观察</h2><span id="run-status" role="status">准备就绪</span></div>
       <div class="legend"><span><i class="line current-line"></i>当前轨迹</span><span id="previous-legend" hidden><i class="line previous-line"></i>上一组轨迹</span></div>
-      <div class="viewport-tools"><span id="projectile-pan-hint">每格 5 m · 拖动画面查看轨迹</span><div><button id="projectile-home" class="quiet-button">回到起点</button><button id="projectile-locate" class="quiet-button">定位小球</button></div></div>
+      ${viewportTools('projectile')}
       <svg id="stage" class="pannable-stage" viewBox="0 0 900 560" role="img" tabindex="0" aria-describedby="projectile-pan-hint" aria-label="平抛运动模拟图，横轴为水平位移，纵轴为距地高度，两轴单位均为米">
         <title>平抛运动模拟</title><desc>小球水平抛出后沿抛物线落地。开启运动分解可观察水平和竖直投影。</desc>
         <defs><clipPath id="projectile-plot-clip"><rect id="projectile-clip-area" x="70" y="32" width="750" height="430"/></clipPath></defs>
@@ -60,8 +60,9 @@ export function mountProjectile(root: HTMLElement) {
   const stage = el<SVGSVGElement>('stage');
   const viewport = createViewport(stage, {
     scale,
+    controls: el<HTMLElement>('projectile-view-controls'),
     origin: () => ({ x: ox + width / 2, y: (32 + ground) / 2 }),
-    home: () => ({ x: (width / 2 - 24) / scale, y: ((ground - 32) / 2 - 20) / scale }),
+    home: currentScale => ({ x: (width / 2 - 24) / currentScale, y: ((ground - 32) / 2 - 20) / currentScale }),
     onChange: updateScene,
   });
 
@@ -74,17 +75,17 @@ export function mountProjectile(root: HTMLElement) {
   function setCoordinates(node: Element, x: number, y: number) { node.setAttribute('cx', `${sx(x)}`); node.setAttribute('cy', `${sy(y)}`) }
   function updateScene() {
     const reference = compare.checked ? previous : null;
-    const step = 5;
+    const scale = viewport.scale, step = viewport.gridSize;
     const minX = (ox - sx(0)) / scale, maxX = (ox + width - sx(0)) / scale;
     const minY = (sy(0) - ground) / scale, maxY = (sy(0) - 32) / scale;
     let grid = '', ticks = '';
     for (let x = Math.ceil((minX - 1e-9) / step) * step; x <= maxX + 1e-9; x += step) {
       grid += `<path d="M${sx(x)} 32V${ground}"/>`;
-      ticks += `<path d="M${sx(x)} ${ground}v6" stroke="#88949d"/><text x="${sx(x)}" y="${ground + 26}" text-anchor="middle">${x}</text>`;
+      if (tickLabel(x).length < 5 || Math.round(x / step) % 2 === 0) ticks += `<path d="M${sx(x)} ${ground}v6" stroke="#88949d"/><text x="${sx(x)}" y="${ground + 26}" text-anchor="middle">${tickLabel(x)}</text>`;
     }
     for (let y = Math.ceil((minY - 1e-9) / step) * step; y <= maxY + 1e-9; y += step) {
       grid += `<path d="M${ox} ${sy(y)}H${ox + width}"/>`;
-      ticks += `<path d="M${ox - 5} ${sy(y)}h5" stroke="#88949d"/><text x="${ox - 12}" y="${sy(y) + 5}" text-anchor="end">${y}</text>`;
+      ticks += `<path d="M${ox - 5} ${sy(y)}h5" stroke="#88949d"/><text x="${ox - 12}" y="${sy(y) + 5}" text-anchor="end">${tickLabel(y)}</text>`;
     }
     el('axes').innerHTML = `<g clip-path="url(#projectile-plot-clip)" fill="none"><g stroke="#e9edef" stroke-width="1">${grid}</g><path d="M${sx(0)} 32V${ground}M${ox} ${sy(0)}H${ox + width}" stroke="#9da8af" stroke-width="1.5"/></g><path d="M${ox} 32V${ground}H${ox + width}" fill="none" stroke="#b5bec4" stroke-width="1"/><g fill="#65717b" font-size="16">${ticks}<text x="${ox}" y="19">高度 / m</text><text x="840" y="${ground + 48}" text-anchor="end">水平位移 / m</text></g>`;
     el('launcher').innerHTML = `<path d="M${sx(0) - 22} ${sy(params.height) + 10}H${sx(0)}" fill="none" stroke="#b0b9c0" stroke-width="4"/>`;
@@ -167,7 +168,7 @@ export function mountProjectile(root: HTMLElement) {
   }
   el('restore').addEventListener('click', () => {
     stop(); params = { ...defaults }; comparisonBaseline = { ...params }; previous = null; time = 0;
-    compare.checked = true; split.checked = true; playbackSpeed.value = '1'; syncInputs(); viewport.home(); updateScene();
+    compare.checked = true; split.checked = true; playbackSpeed.value = '1'; syncInputs(); viewport.reset(); updateScene();
   });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
   document.addEventListener('visibilitychange', onVisibility);
@@ -189,6 +190,7 @@ export function mountProjectile(root: HTMLElement) {
   return () => { disposed = true; stop(); viewport.dispose(); resize.disconnect(); document.removeEventListener('visibilitychange', onVisibility) };
 }
 
+function tickLabel(value: number) { return `${+value.toFixed(2)}` }
 function parameter(id: string, title: string, unit: string, value: number, l: { min: number; max: number; step: number }) {
   return `<div class="parameter"><label for="${id}">${title}</label><div class="parameter-value"><input type="number" id="${id}-number" aria-label="${title}数值" value="${value}" min="${l.min}" max="${l.max}" step="${l.step}" inputmode="decimal"/><span>${unit}</span></div><input type="range" id="${id}" aria-label="${title}" min="${l.min}" max="${l.max}" step="${l.step}" value="${value}"/><div class="range-labels"><span>${l.min} ${unit}</span><span>${l.max} ${unit}</span></div></div>`;
 }

@@ -4,8 +4,8 @@ import { mkdir } from 'node:fs/promises';
 const errors = new WeakMap<Page, string[]>();
 const FIXED_SCALE = 10;
 const models = [
-  { id: 'projectile', title: '平抛运动', stage: '#stage', ball: '#ball', play: '#play', reset: '#reset', home: '#projectile-home', locate: '#projectile-locate', axes: '#axes', speed: '水平初速度数值' },
-  { id: 'constant-force', title: '外力与曲线运动', stage: '#force-stage', ball: '#force-ball', play: '#force-play', reset: '#force-reset', home: '#force-home', locate: '#force-locate', axes: '#force-axes', speed: '初速度数值' }
+  { id: 'projectile', title: '平抛运动', stage: '#stage', ball: '#ball', trail: '#active-path', play: '#play', reset: '#reset', home: '#projectile-home', locate: '#projectile-locate', axes: '#axes', gridSize: '#projectile-grid-size', speed: '水平初速度数值' },
+  { id: 'constant-force', title: '外力与曲线运动', stage: '#force-stage', ball: '#force-ball', trail: '#force-trail', play: '#force-play', reset: '#force-reset', home: '#force-home', locate: '#force-locate', axes: '#force-axes', gridSize: '#force-grid-size', speed: '初速度数值' }
 ] as const;
 type Model = typeof models[number];
 
@@ -45,6 +45,46 @@ async function mousePan(page: Page, model: Model, dx = 90, dy = 45) {
   await page.mouse.down();
   await page.mouse.move(box.x + box.width / 2 + dx, box.y + box.height / 2 + dy, { steps: 8 });
   await page.mouse.up();
+}
+async function setGridSize(page: Page, model: Model, value: string) {
+  await page.locator(model.gridSize).fill(value);
+  await page.locator(model.gridSize).press('Tab');
+}
+async function expectGridSize(page: Page, model: Model, value: number) {
+  await expect(page.locator(model.gridSize)).toHaveValue(`${value}`);
+  expect(Number(await page.locator(model.stage).getAttribute('data-view-grid-size'))).toBeCloseTo(value, 8);
+  expect((await view(page, model)).scale).toBeCloseTo(50 / value, 8);
+}
+async function motionSnapshot(page: Page, model: Model) {
+  return page.locator(model.stage).evaluate(svg => Object.fromEntries(
+    Object.entries((svg as SVGSVGElement).dataset).filter(([key]) => ['time', 'x', 'y', 'vx', 'vy', 'running'].includes(key))
+  ));
+}
+async function worldTrail(page: Page, model: Model) {
+  return page.locator(model.stage).evaluate((svg, selector) => {
+    const { viewScale, viewCenterX, viewCenterY } = (svg as SVGSVGElement).dataset;
+    const rect = svg.querySelector('clipPath rect') as SVGRectElement;
+    const origin = { x: Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2, y: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 };
+    const path = svg.querySelector(selector)?.getAttribute('d') ?? '';
+    return Array.from(path.matchAll(/[ML](-?\d+(?:\.\d+)?),\s*(-?\d+(?:\.\d+)?)/g), point => ({
+      x: Number(viewCenterX) + (Number(point[1]) - origin.x) / Number(viewScale),
+      y: Number(viewCenterY) - (Number(point[2]) - origin.y) / Number(viewScale)
+    }));
+  }, model.trail);
+}
+async function expectEqualAxisMapping(page: Page, model: Model) {
+  const mapping = await page.locator(model.stage).evaluate((svg, selector) => {
+    const data = (svg as SVGSVGElement).dataset;
+    const rect = svg.querySelector('clipPath rect') as SVGRectElement;
+    const current = svg.querySelector(selector)!;
+    return {
+      x: Number(current.getAttribute('cx')), y: Number(current.getAttribute('cy')),
+      expectedX: Number(rect.getAttribute('x')) + Number(rect.getAttribute('width')) / 2 + (Number(data.x) - Number(data.viewCenterX)) * Number(data.viewScale),
+      expectedY: Number(rect.getAttribute('y')) + Number(rect.getAttribute('height')) / 2 - (Number(data.y) - Number(data.viewCenterY)) * Number(data.viewScale)
+    };
+  }, model.ball);
+  expect(Math.abs(mapping.x - mapping.expectedX)).toBeLessThan(0.01);
+  expect(Math.abs(mapping.y - mapping.expectedY)).toBeLessThan(0.01);
 }
 
 test.beforeEach(async ({ page }) => {
@@ -134,7 +174,128 @@ for (const model of models) {
     await session.detach();
     await screenshot(page, `viewport-${model.id}-tablet-touch`);
   });
+
+  test(`${model.id}: manual coordinate size preserves paused physics, trail and view through replay and reset`, async ({ page }) => {
+    await open(page, model);
+    await freeze(page);
+    await page.locator(model.play).click();
+    await page.clock.runFor(600);
+    await page.locator(model.play).click();
+    const before = await motionSnapshot(page, model);
+    const camera = await view(page, model);
+    const trail = await worldTrail(page, model);
+    expect(trail.length).toBeGreaterThan(2);
+    await setGridSize(page, model, '12.3');
+    await expectGridSize(page, model, 12.3);
+    expect(await motionSnapshot(page, model)).toEqual(before);
+    expect(await view(page, model)).toEqual({ ...camera, scale: 50 / 12.3 });
+    await expectEqualAxisMapping(page, model);
+    const resizedTrail = await worldTrail(page, model);
+    expect(resizedTrail).toHaveLength(trail.length);
+    for (const [index, point] of trail.entries()) {
+      expect(resizedTrail[index].x).toBeCloseTo(point.x, 2);
+      expect(resizedTrail[index].y).toBeCloseTo(point.y, 2);
+    }
+    await expect(page.locator(model.play)).toHaveText('继续');
+    await page.locator(model.play).click();
+    await page.clock.runFor(400);
+    await page.locator(model.play).click();
+    expect((await motion(page, model)).time).toBeGreaterThan(Number(before.time));
+    await expectGridSize(page, model, 12.3);
+    expect((await view(page, model)).x).toBe(camera.x);
+    expect((await view(page, model)).y).toBe(camera.y);
+    await screenshot(page, `zoom-${model.id}`);
+    const selected = await view(page, model);
+    await page.setViewportSize({ width: 1024, height: 768 });
+    expect(await view(page, model)).toEqual(selected);
+    await page.getByLabel(model.speed, { exact: true }).fill('12');
+    await page.getByLabel(model.speed, { exact: true }).press('Tab');
+    expect((await motion(page, model)).time).toBe(0);
+    await page.locator(model.reset).click();
+    await expectGridSize(page, model, 12.3);
+    expect(await view(page, model)).toEqual(selected);
+    await page.getByRole('button', { name: '恢复默认设置', exact: true }).click();
+    await expectGridSize(page, model, 5);
+    expect((await motion(page, model)).time).toBe(0);
+  });
+
+  test(`${model.id}: touch zoom during playback keeps running and panning uses the selected scale`, async ({ page }) => {
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await open(page, model);
+    await freeze(page);
+    await page.locator(model.play).click();
+    await page.clock.runFor(400);
+    const before = await motionSnapshot(page, model);
+    const camera = await view(page, model);
+    await page.getByRole('button', { name: '放大', exact: true }).tap();
+    await expectGridSize(page, model, 2.5);
+    expect(await motionSnapshot(page, model)).toEqual(before);
+    expect(await view(page, model)).toEqual({ ...camera, scale: 20 });
+    await expect(page.locator(model.play)).toHaveText('暂停');
+    await expectEqualAxisMapping(page, model);
+    const screenScale = await page.locator(model.stage).evaluate(svg => {
+      const matrix = (svg as SVGSVGElement).getScreenCTM()!;
+      return { x: matrix.a, y: matrix.d };
+    });
+    await mousePan(page, model, 60, 30);
+    const panned = await view(page, model);
+    expect(panned.x).toBeCloseTo(camera.x - 60 / screenScale.x / 20, 6);
+    expect(panned.y).toBeCloseTo(camera.y + 30 / screenScale.y / 20, 6);
+    expect(await motionSnapshot(page, model)).toEqual(before);
+    await page.clock.runFor(400);
+    expect((await motion(page, model)).time).toBeGreaterThan(Number(before.time));
+    expect(await view(page, model)).toEqual(panned);
+    const moving = await motionSnapshot(page, model);
+    await page.getByRole('button', { name: '缩小', exact: true }).tap();
+    await expectGridSize(page, model, 5);
+    expect(await motionSnapshot(page, model)).toEqual(moving);
+    await page.getByRole('button', { name: '放大', exact: true }).tap();
+    await page.locator(model.home).tap();
+    await expectGridSize(page, model, 2.5);
+    expect(await motionSnapshot(page, model)).toEqual(moving);
+    await page.locator(model.locate).tap();
+    const current = await motion(page, model);
+    expect(await view(page, model)).toEqual({ scale: 20, x: current.x, y: current.y });
+    expect(await motionSnapshot(page, model)).toEqual(moving);
+    await expect(page.locator(model.play)).toHaveText('暂停');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await screenshot(page, model.id === 'constant-force' ? 'zoom-tablet' : 'zoom-projectile-tablet');
+  });
 }
+
+test('coordinate size accepts arbitrary values, clamps limits, restores invalid input and controls keyboard pan distance', async ({ page }) => {
+  for (const model of models) {
+    await open(page, model);
+    const input = page.locator(model.gridSize);
+    await expect(input).toHaveAttribute('aria-label', '坐标每格距离');
+    await expect(input).toHaveAttribute('min', '0.1');
+    await expect(input).toHaveAttribute('max', '1000');
+    await expect(input).toHaveAttribute('step', '0.1');
+    const before = await motionSnapshot(page, model);
+    await setGridSize(page, model, '0.05');
+    await expectGridSize(page, model, 0.1);
+    await expect(page.getByRole('button', { name: '放大', exact: true })).toBeDisabled();
+    await setGridSize(page, model, '5000');
+    await expectGridSize(page, model, 1000);
+    await expect(page.getByRole('button', { name: '缩小', exact: true })).toBeDisabled();
+    await setGridSize(page, model, '');
+    await expectGridSize(page, model, 1000);
+    await setGridSize(page, model, '-20');
+    await expectGridSize(page, model, 0.1);
+    await setGridSize(page, model, '12.3');
+    await expectGridSize(page, model, 12.3);
+    const camera = await view(page, model);
+    await page.locator(model.stage).focus();
+    await page.keyboard.press('ArrowRight');
+    expect((await view(page, model)).x).toBeCloseTo(camera.x + 12.3, 6);
+    await page.keyboard.press('ArrowUp');
+    expect((await view(page, model)).y).toBeCloseTo(camera.y + 12.3, 6);
+    expect(await motionSnapshot(page, model)).toEqual(before);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await screenshot(page, 'zoom-phone');
+});
 
 test('long force motion keeps the grid, coordinate scale and view fixed until explicitly located', async ({ page }) => {
   const model = models[1];
@@ -212,7 +373,7 @@ test('keyboard panning and switching models clean up the viewport handlers', asy
   }
 });
 
-test('fixed-coordinate panning also works after an offline Pages reload', async ({ page, context }) => {
+test('coordinate zoom and panning also work after an offline Pages reload', async ({ page, context }) => {
   const model = models[1];
   await page.goto('http://127.0.0.1:4174/physics-lab/#/experiment/constant-force');
   await expect(page.locator('#offline-status')).toHaveText('离线已就绪');
@@ -227,5 +388,12 @@ test('fixed-coordinate panning also works after an offline Pages reload', async 
   expect(await motion(page, model)).toEqual(before);
   await page.locator(model.home).click();
   expect(await view(page, model)).toEqual(initialView);
+  await setGridSize(page, model, '8');
+  await expectGridSize(page, model, 8);
+  expect(await motion(page, model)).toEqual(before);
+  await mousePan(page, model, -50, 20);
+  await page.locator(model.locate).click();
+  expect(await view(page, model)).toEqual({ scale: 6.25, x: before.x, y: before.y });
+  expect(await motion(page, model)).toEqual(before);
   await context.setOffline(false);
 });
