@@ -10,7 +10,7 @@ document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   </header>
   <main id="page-root"></main>
   <dialog id="help-dialog"><div class="dialog-heading"><h2>使用说明</h2><button id="close-help" class="quiet-button">关闭</button></div>
-    <ol><li>在实验目录中选择模型，点击“进入实验”。随时可通过顶部“实验目录”返回首页。</li><li>拖动初速度与高度滑块，或直接输入数值。</li><li>点击“开始实验”，可暂停、慢放或拖动进度观察。</li><li>调整参数后，灰色虚线会保留上一组轨迹；两条轨迹共用同一坐标比例。</li><li>开启“运动分解”，观察水平匀速运动与竖直自由落体。</li></ol>
+    <ol id="model-instructions"></ol>
     <h3>在 iPad 上离线使用</h3><p>先联网打开，等待顶部显示“离线已就绪”。建议在 Safari 中通过“分享”选择“添加到主屏幕”，再打开一次并确认离线状态。</p>
     <p>关闭页面后断网重开即可验证。清理网站数据或系统回收缓存后，需要重新联网。新模型和版本更新也需要联网下载。</p>
     <button class="primary-button" id="update-button" hidden>更新并重新打开</button>
@@ -23,6 +23,8 @@ function renderRoute() {
   const page = document.querySelector<HTMLElement>('#page-root')!;
   const route = location.hash || '#/';
   const directory = document.querySelector<HTMLAnchorElement>('.directory-link')!;
+  const instructions = (items: string[]) => { document.querySelector('#model-instructions')!.innerHTML = items.map(text => `<li>${text}</li>`).join(''); };
+  instructions(['在实验目录中选择模型，点击“进入实验”。各模型可调整参数，并支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页。']);
   directory.removeAttribute('aria-current');
   if (route === '#/' || route === '#') {
     document.title = '高中物理实验 · 物理实验室';
@@ -40,7 +42,8 @@ function renderRoute() {
     <div class="page-heading"><div><h1 id="experiment-title" tabindex="-1">${model.name}</h1><p>${model.description}</p></div>
       <label class="model-picker">实验模型<select id="experiment-picker" aria-label="实验模型">${experiments.map(m => `<option value="${m.id}" ${m.id === model.id ? 'selected' : ''}>${m.category} · ${m.name}</option>`).join('')}</select></label>
     </div><div id="experiment-root"></div>
-    <footer>理想模型 · 忽略空气阻力 · 重力加速度 g = 9.8 m/s²</footer>`;
+    <footer>${model.assumptions ?? '理想模型 · 忽略空气阻力 · 重力加速度 g = 9.8 m/s²'}</footer>`;
+  instructions(model.instructions ?? ['拖动初速度与高度滑块，或直接输入数值。', '点击“开始实验”，可暂停、慢放或拖动进度观察。', '调整参数后，灰色虚线保留上一组轨迹；两条轨迹共用同一坐标比例。', '开启“运动分解”，观察水平匀速运动与竖直自由落体。']);
   document.title = `${model.name} · 物理实验室`;
   dispose = model.mount(document.querySelector('#experiment-root')!);
   document.querySelector<HTMLSelectElement>('#experiment-picker')!.addEventListener('change', event => {
