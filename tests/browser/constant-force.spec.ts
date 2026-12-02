@@ -31,9 +31,10 @@ function expectSegment(before: Motion, after: Motion, ax: number, ay: number) {
   expect(after.vy).toBeCloseTo(before.vy + ay * dt, 5);
 }
 async function expectDiagramContained(page: Page) {
+  await page.locator('#force-locate').click();
   const contained = await page.locator('#force-stage').evaluate(svg => {
     const bounds = (svg as SVGSVGElement).viewBox.baseVal;
-    return ['force-trail', 'force-ball', 'force-velocity-arrow', 'force-external-arrow'].every(id => {
+    return ['force-ball', 'force-velocity-arrow', 'force-external-arrow'].every(id => {
       const node = svg.querySelector(`#${id}`) as SVGGraphicsElement;
       if (node.getAttribute('visibility') === 'hidden' || (node.tagName.toLowerCase() === 'path' && !node.getAttribute('d'))) return true;
       const box = node.getBBox();

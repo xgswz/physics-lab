@@ -1,7 +1,7 @@
 import {
-  defaults, limits, DURATION, initialState, advanceState, forceComponents, segmentBounds,
-  type MotionState, type TrajectoryBounds
+  defaults, limits, DURATION, initialState, advanceState, forceComponents, type MotionState
 } from './constant-force';
+import { createViewport } from '../viewport';
 
 export function mountConstantForce(root: HTMLElement) {
   root.innerHTML = `
@@ -9,18 +9,22 @@ export function mountConstantForce(root: HTMLElement) {
     <div class="experiment-panel">
       <div class="stage-heading"><h2>运动观察</h2><span id="force-status" role="status">准备就绪</span></div>
       <div class="legend force-legend"><span><i class="line"></i>运动轨迹</span><span><i class="line velocity-line"></i>速度方向</span><span><i class="line external-line"></i>外力方向</span></div>
-      <svg id="force-stage" viewBox="0 0 900 520" role="img" aria-label="小球运动轨迹，向右为 x 正方向，向上为 y 正方向，两轴单位均为米">
+      <div class="viewport-tools"><span id="force-pan-hint">每格 5 m · 拖动画面查看轨迹</span><div><button id="force-home" class="quiet-button">回到起点</button><button id="force-locate" class="quiet-button">定位小球</button></div></div>
+      <svg id="force-stage" viewBox="0 0 900 520" role="img" aria-describedby="force-pan-hint" aria-label="小球运动轨迹，向右为 x 正方向，向上为 y 正方向，两轴单位均为米；可拖动或用方向键平移视野">
         <title>外力与曲线运动</title><desc>轨迹随小球运动保留；实时改变外力只改变加速度，不会使位置或速度跳变。</desc>
         <defs>
+          <clipPath id="force-plot-clip"><rect id="force-plot-area" x="82" y="38" width="758" height="422"/></clipPath>
           <marker id="force-velocity-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#3079b3"/></marker>
           <marker id="force-external-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#b77720"/></marker>
         </defs>
         <g id="force-axes"></g>
+        <g clip-path="url(#force-plot-clip)">
         <path id="force-trail" fill="none" stroke="#147d70" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round"/>
         <circle id="force-origin" r="4" fill="white" stroke="#81958f" stroke-width="2"/>
         <path id="force-velocity-arrow" fill="none" stroke="#3079b3" stroke-width="3" marker-end="url(#force-velocity-head)"/>
         <path id="force-external-arrow" fill="none" stroke="#b77720" stroke-width="3" marker-end="url(#force-external-head)"/>
         <circle id="force-ball" r="8" fill="#147d70" stroke="white" stroke-width="2"/>
+        </g>
       </svg>
       <div class="playback">
         <div class="playback-buttons"><button id="force-play" class="primary-button">开始实验</button><button id="force-reset" class="secondary-button">重置</button>
@@ -28,7 +32,7 @@ export function mountConstantForce(root: HTMLElement) {
         </div>
         <div class="force-time-row"><label for="force-progress">实验时间</label><progress id="force-progress" max="${DURATION}" value="0"></progress><output id="force-time">0.00 / ${DURATION}.00 s</output></div>
       </div>
-      <div class="force-observation"><p id="force-motion-note"></p><span>两轴等比例，视野自动缩放 · 箭头仅表示方向</span></div>
+      <div class="force-observation"><p id="force-motion-note"></p><span id="force-view-status">坐标比例固定 · 箭头仅表示方向</span></div>
       <dl class="force-readouts"><div><dt>当前位置 x</dt><dd id="force-x-value"></dd></div><div><dt>当前位置 y</dt><dd id="force-y-value"></dd></div><div><dt>速率</dt><dd id="force-speed-value"></dd></div><div><dt>加速度大小</dt><dd id="force-acceleration-value"></dd></div></dl>
     </div>
     <aside class="controls-panel force-controls" aria-label="实验设置"><h2>实验参数 <small>质量 1 kg</small></h2>
@@ -47,7 +51,6 @@ export function mountConstantForce(root: HTMLElement) {
   let params = { ...defaults };
   let state = initialState(params.speed);
   let trail: MotionState[] = [{ ...state }];
-  let bounds: TrajectoryBounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 };
   let running = false, frame = 0, lastTimestamp = 0, disposed = false;
   let viewHeight = 520;
   const stage = el<SVGSVGElement>('force-stage');
@@ -55,19 +58,21 @@ export function mountConstantForce(root: HTMLElement) {
   const playbackSpeed = el<HTMLSelectElement>('force-playback-speed');
   const buttons = Array.from(root.querySelectorAll<HTMLButtonElement>('[data-angle]'));
   const fields = { speed: 'force-speed', force: 'force-magnitude', angle: 'force-angle' } as const;
+  const scale = 10, left = 82, right = 840, top = 38;
+  const origin = () => ({ x: (left + right) / 2, y: (top + viewHeight - 60) / 2 });
+  const viewport = createViewport(stage, {
+    scale, origin,
+    home: () => ({ x: (origin().x - left - 75) / scale, y: (viewHeight - 60 - 75 - origin().y) / scale }),
+    onChange: render
+  });
+  const { sx, sy } = viewport;
 
   function render() {
-    const left = 82, right = 840, top = 38, bottom = viewHeight - 60;
-    const centerX = (bounds.minX + bounds.maxX) / 2;
-    const centerY = (bounds.minY + bounds.maxY) / 2;
-    const scale = Math.min((right - left - 130) / Math.max(10, bounds.maxX - bounds.minX), (bottom - top - 130) / Math.max(10, bounds.maxY - bounds.minY));
-    const sx = (x: number) => (left + right) / 2 + (x - centerX) * scale;
-    const sy = (y: number) => (top + bottom) / 2 - (y - centerY) * scale;
-    const minX = centerX - (right - left) / 2 / scale;
-    const maxX = centerX + (right - left) / 2 / scale;
-    const minY = centerY - (bottom - top) / 2 / scale;
-    const maxY = centerY + (bottom - top) / 2 / scale;
-    const step = niceStep(90 / scale);
+    const bottom = viewHeight - 60;
+    const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
+    const minY = (sy(0) - bottom) / scale, maxY = (sy(0) - top) / scale;
+    const step = 5;
+    el('force-plot-area').setAttribute('height', `${bottom - top}`);
     let grid = '', ticks = '';
     for (let x = Math.ceil(minX / step) * step; x <= maxX; x += step) {
       grid += `<path d="M${sx(x)} ${top}V${bottom}" stroke="${Math.abs(x) < step / 100 ? '#a7b5b9' : '#edf0f2'}"/>`;
@@ -103,18 +108,18 @@ export function mountConstantForce(root: HTMLElement) {
     const status = running ? '运动中' : state.time >= DURATION ? '本次观察结束' : state.time > 0 ? '已暂停' : '准备就绪';
     if (el('force-status').textContent !== status) el('force-status').textContent = status;
     el('force-motion-note').textContent = motionNote(state, fx, fy);
+    const inView = sx(state.x) >= left + 10 && sx(state.x) <= right - 10 && sy(state.y) >= top + 10 && sy(state.y) <= bottom - 10;
+    el('force-view-status').textContent = inView ? '坐标比例固定 · 箭头仅表示方向' : '小球已移出视野，可拖动画面或点击“定位小球”。';
   }
   function stop() { running = false; cancelAnimationFrame(frame); lastTimestamp = 0 }
   function reset() {
     stop(); state = initialState(params.speed); trail = [{ ...state }];
-    bounds = { minX: 0, maxX: 0, minY: 0, maxY: 0 }; render();
+    render();
   }
   function tick(timestamp: number) {
     if (!running || disposed) return;
     if (lastTimestamp) {
       const dt = Math.min(DURATION - state.time, Math.min((timestamp - lastTimestamp) / 1000, 0.1) * Number(playbackSpeed.value));
-      const segment = segmentBounds(state, params, dt);
-      bounds = { minX: Math.min(bounds.minX, segment.minX), maxX: Math.max(bounds.maxX, segment.maxX), minY: Math.min(bounds.minY, segment.minY), maxY: Math.max(bounds.maxY, segment.maxY) };
       state = advanceState(state, params, dt);
       if (state.time - trail[trail.length - 1].time >= 0.025 || state.time >= DURATION) trail.push({ ...state });
     }
@@ -154,17 +159,21 @@ export function mountConstantForce(root: HTMLElement) {
     render();
   });
   el('force-reset').addEventListener('click', reset);
-  el('force-restore').addEventListener('click', () => { params = { ...defaults }; playbackSpeed.value = '1'; syncInputs(); reset() });
+  el('force-home').addEventListener('click', () => viewport.home());
+  el('force-locate').addEventListener('click', () => viewport.centerOn(state.x, state.y));
+  el('force-restore').addEventListener('click', () => { params = { ...defaults }; playbackSpeed.value = '1'; syncInputs(); reset(); viewport.home() });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
   document.addEventListener('visibilitychange', onVisibility);
+  let sized = false;
   const resize = new ResizeObserver(() => {
     const box = stage.getBoundingClientRect();
     const compact = matchMedia('(min-width:901px) and (max-height:1000px)').matches;
     viewHeight = compact && box.width ? Math.max(320, 900 * box.height / box.width) : 520;
-    stage.setAttribute('viewBox', `0 0 900 ${viewHeight}`); render();
+    stage.setAttribute('viewBox', `0 0 900 ${viewHeight}`);
+    if (!sized) { sized = true; viewport.home() } else render();
   });
   syncInputs(); render(); resize.observe(stage);
-  return () => { disposed = true; stop(); resize.disconnect(); document.removeEventListener('visibilitychange', onVisibility) };
+  return () => { disposed = true; stop(); viewport.dispose(); resize.disconnect(); document.removeEventListener('visibilitychange', onVisibility) };
 }
 
 function motionNote(state: MotionState, fx: number, fy: number) {
@@ -176,10 +185,6 @@ function motionNote(state: MotionState, fx: number, fy: number) {
 }
 function format(value: number) { return (Math.abs(value) < 0.005 ? 0 : value).toFixed(2) }
 function tickLabel(value: number) { return `${+value.toFixed(2)}` }
-function niceStep(value: number) {
-  const power = 10 ** Math.floor(Math.log10(value)), fraction = value / power;
-  return (fraction <= 1 ? 1 : fraction <= 2 ? 2 : fraction <= 5 ? 5 : 10) * power;
-}
 function parameter(id: string, title: string, unit: string, value: number, range: { min: number; max: number; step: number }) {
   return `<div class="parameter"><label for="${id}">${title}</label><div class="parameter-value"><input type="number" id="${id}-number" aria-label="${title}数值" value="${value}" min="${range.min}" max="${range.max}" step="${range.step}" inputmode="decimal"/><span>${unit}</span></div><input type="range" id="${id}" aria-label="${title}" min="${range.min}" max="${range.max}" step="${range.step}" value="${value}"/><div class="range-labels"><span>${range.min} ${unit}</span><span>${range.max} ${unit}</span></div></div>`;
 }
