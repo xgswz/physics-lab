@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" role="img" aria-label="外力改变速度方向，小球沿曲线运动">
+  <rect width="600" height="300" fill="#f0f6f5"/>
+  <path d="M70 50V250H540" fill="none" stroke="#b9cbc7" stroke-width="2"/>
+  <path d="M70 250Q265 246 430 70" fill="none" stroke="#147d70" stroke-width="4"/>
+  <path d="M338 154L388 112M388 112L373 116M388 112L382 127" fill="none" stroke="#3079b3" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M338 154V83M338 83L331 96M338 83L345 96" fill="none" stroke="#b77720" stroke-width="3" stroke-linejoin="round"/>
+  <circle cx="338" cy="154" r="10" fill="#147d70" stroke="white" stroke-width="3"/>
+  <text x="357" y="87" font-family="sans-serif" font-size="22" fill="#b77720">F</text>
+  <text x="400" y="120" font-family="sans-serif" font-size="22" fill="#3079b3">v</text>
+  <text x="68" y="282" font-family="sans-serif" font-size="20" fill="#63717b">0</text>
+  <text x="535" y="277" font-family="sans-serif" font-size="20" fill="#63717b">x</text>
+  <text x="47" y="52" font-family="sans-serif" font-size="20" fill="#63717b">y</text>
+</svg>

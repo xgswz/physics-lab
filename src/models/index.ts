@@ -1,5 +1,6 @@
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
+import { mountConstantForce } from './constant-force-view';
 
 export interface Experiment {
   id: string;
@@ -32,4 +33,19 @@ export const experiments: Experiment[] = [{
     '弹力等于重力时速度最大；最大压缩时速度为零，但加速度仍向上。演示在此暂停，不表示小球之后保持静止。'
   ],
   mount: mountSpringDrop
+}, {
+  id: 'constant-force', name: '外力与曲线运动', category: '力学',
+  description: '实时改变外力大小与方向，观察小球速度和运动轨迹。',
+  preview: 'constant-force-preview.svg',
+  assumptions: '小球质量固定为 1 kg · 初速度水平向右 · 仅受设定外力，不另加重力与阻力 · 每次观察 20 秒',
+  instructions: [
+    '设置水平向右的初速度，点击“开始实验”。初速度范围 0–20 m/s；修改初速度会从起点重新实验。',
+    '外力大小范围 0–20 N，方向范围 0–360°。0° 向右，90° 向上，角度从向右方向逆时针计算。',
+    '运动中或暂停时均可修改外力；调整后保留当前位置、速度和已有轨迹，下一时刻按新的外力继续运动。',
+    '质量固定为 1 kg，只受设定的外力，不另外叠加重力。外力为零时，小球保持当前速度继续运动。',
+    '青绿色表示已经走过的轨迹，蓝色箭头表示当前速度方向，橙色箭头表示外力方向。箭头仅表示方向，不比较长度。',
+    '横纵轴采用相同的米/像素比例，视野随轨迹自动缩放。每次观察 20 秒，可暂停、继续、慢放或重置。',
+    '外力与速度不共线时会改变速度方向；保持一个与初速度不共线的恒力，得到抛物线轨迹。'
+  ],
+  mount: mountConstantForce
 }];
