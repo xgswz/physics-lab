@@ -4,13 +4,14 @@ interface ViewportOptions {
   origin: () => Point;
   home: (scale: number) => Point;
   controls?: HTMLElement;
+  axis?: 'both' | 'x';
   onChange: () => void;
 }
 
 const MIN_GRID_SIZE = 0.1;
 const MAX_GRID_SIZE = 1000;
 
-export function viewportTools(prefix: string): string {
+export function viewportTools(prefix: string, labels: { locateLabel?: string; hint?: string } = {}): string {
   return `<div class="viewport-tools" id="${prefix}-view-controls">
     <div class="viewport-zoom">
       <label for="${prefix}-grid-size">每格</label>
@@ -19,10 +20,10 @@ export function viewportTools(prefix: string): string {
       <button class="quiet-button" type="button" data-zoom-in>放大</button>
       <button class="quiet-button" type="button" data-zoom-out>缩小</button>
     </div>
-    <span id="${prefix}-pan-hint">拖动画面查看轨迹</span>
+    <span id="${prefix}-pan-hint">${labels.hint ?? '拖动画面查看轨迹'}</span>
     <div class="viewport-actions">
       <button class="quiet-button" type="button" id="${prefix}-home">回到起点</button>
-      <button class="quiet-button" type="button" id="${prefix}-locate">定位小球</button>
+      <button class="quiet-button" type="button" id="${prefix}-locate">${labels.locateLabel ?? '定位小球'}</button>
     </div>
   </div>`;
 }
@@ -92,7 +93,7 @@ export function createViewport(stage: SVGSVGElement, options: ViewportOptions) {
     if (!drag || event.pointerId !== drag.id) return;
     const current = point(event);
     if (!current) return;
-    centerOn(drag.center.x - (current.x - drag.start.x) / scale, drag.center.y + (current.y - drag.start.y) / scale);
+    centerOn(drag.center.x - (current.x - drag.start.x) / scale, options.axis === 'x' ? drag.center.y : drag.center.y + (current.y - drag.start.y) / scale);
     event.preventDefault();
   }
   function onEnd(event: PointerEvent) {
@@ -107,6 +108,7 @@ export function createViewport(stage: SVGSVGElement, options: ViewportOptions) {
     };
     const step = movement[event.key];
     if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
+    if (options.axis === 'x' && step.y !== 0) return;
     event.preventDefault(); centerOn(center.x + step.x, center.y + step.y);
   }
   stage.classList.add('pannable-stage');

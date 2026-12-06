@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 300" role="img" aria-label="物块在水平木板上运动，水平拉力作用于木板">
+  <rect width="600" height="300" fill="#f0f6f5"/>
+  <path d="M50 220H550" stroke="#b6c8c3" stroke-width="2"/>
+  <rect x="90" y="181" width="420" height="28" rx="3" fill="#c7d9d3" stroke="#6c8c82" stroke-width="2"/>
+  <rect x="265" y="126" width="70" height="55" rx="3" fill="#147d70"/>
+  <path d="M512 195H568M568 195L555 188M568 195L555 202" fill="none" stroke="#b77720" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M300 103H366M366 103L353 96M366 103L353 110" fill="none" stroke="#3079b3" stroke-width="3" stroke-linejoin="round"/>
+  <text x="300" y="161" fill="white" font-size="22" font-family="sans-serif" text-anchor="middle">m</text>
+  <text x="300" y="204" fill="#415f54" font-size="20" font-family="sans-serif" text-anchor="middle">M</text>
+  <text x="542" y="178" fill="#b77720" font-size="22" font-family="sans-serif">F</text>
+  <text x="342" y="88" fill="#3079b3" font-size="22" font-family="sans-serif">v</text>
+</svg>

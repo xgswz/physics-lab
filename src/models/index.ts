@@ -1,6 +1,7 @@
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
 import { mountConstantForce } from './constant-force-view';
+import { mountPlankBlock } from './plank-block-view';
 
 export interface Experiment {
   id: string;
@@ -57,4 +58,19 @@ export const experiments: Experiment[] = [{
     '外力与速度不共线时会改变速度方向；保持一个与初速度不共线的恒力，得到抛物线轨迹。'
   ],
   mount: mountConstantForce
+}, {
+  id: 'plank-block', name: '板块运动', category: '力学',
+  description: '设置两者初速度与拉力，观察摩擦、共同运动和相对滑动。',
+  preview: 'plank-block-preview.svg',
+  assumptions: '地面光滑 · 物块视为质点，初始位于木板中点 · 最大静摩擦力等于滑动摩擦力 · g = 9.8 m/s² · 到达板端或观察 20 秒时暂停',
+  instructions: [
+    '分别设置物块和木板的初速度。取水平向右为正，负值表示向左；初始时物块位于木板中点。',
+    '拉力为水平向右的恒力，可切换作用于木板或物块。质量、摩擦系数、拉力、木板长度及两者初速度均可调；改变物理参数会从初始时刻重新实验。',
+    '地面光滑，物块与木板之间有摩擦。第一版用同一个摩擦系数 μ，约定最大静摩擦力与滑动摩擦力大小相同，均为 μmg；共同运动时实际静摩擦力由运动需要决定。',
+    '图中只画水平受力和速度方向，竖直方向受力平衡。摩擦力阻碍的是两者的相对滑动，不一定与物体相对地面的速度反向。',
+    '可以跳到“速度相等”时刻；瞬时等速不一定意味着共同运动，还要看两者的加速度是否相同。拉力过大时，等速后仍会继续相对滑动。',
+    '“到达板端”将进度移到物块质点首次到达板端的时刻；不包含离板后的运动。没有在 20 秒内到达板端时，只观察前 20 秒。暂停不表示两者之后保持静止。',
+    '坐标可手动放大、缩小和输入每格距离，默认每格 0.5 m。左右拖动查看位置，“定位木板”将木板中心移入视野。这些操作不改变实验状态。'
+  ],
+  mount: mountPlankBlock
 }];
