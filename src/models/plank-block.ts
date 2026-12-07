@@ -4,6 +4,9 @@ export interface PlankBlockParameters {
   friction: number;
   groundFriction?: number;
   force: number;
+  timedForce?: boolean;
+  forceStart?: number;
+  forceEnd?: number;
   length: number;
   blockSpeed: number;
   plankSpeed: number;
@@ -14,6 +17,7 @@ export type PlankBlockRegime = 'common' | 'sliding';
 export type PlankBlockFrictionKind = 'static' | 'kinetic';
 
 export interface PlankBlockSegment {
+  appliedForce: number;
   startTime: number;
   endTime: number;
   xBlock: number;
@@ -40,6 +44,7 @@ export interface PlankBlockSummary {
 }
 
 export interface PlankBlockState {
+  appliedForce: number;
   time: number;
   xBlock: number;
   xPlank: number;
@@ -92,6 +97,10 @@ function validate(p: PlankBlockParameters): void {
       || p.blockMass <= 0 || p.plankMass <= 0 || p.length <= 0 || p.friction < 0 || (p.groundFriction ?? 0) < 0 || p.force < 0
       || (p.target !== 'plank' && p.target !== 'block')) {
     throw new RangeError('Masses and length must be positive, friction and force nonnegative, and all parameters finite.');
+  }
+  const start = p.forceStart ?? 0, end = p.forceEnd ?? MAX_DURATION;
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > MAX_DURATION || start > end) {
+    throw new RangeError('Force times must satisfy 0 <= start <= end <= 20 seconds.');
   }
 }
 
@@ -151,7 +160,7 @@ function advance(segment: PlankBlockSegment, duration: number) {
  */
 export function summarize(p: PlankBlockParameters): PlankBlockSummary {
   validate(p);
-  if ((p.groundFriction ?? 0) > 0) return summarizeRoughGround(p);
+  if ((p.groundFriction ?? 0) > 0 || p.timedForce) return summarizeContacts(p);
   const totalMass = p.blockMass + p.plankMass;
   const blockApplied = p.target === 'block' ? p.force : 0;
   const plankApplied = p.target === 'plank' ? p.force : 0;
@@ -203,6 +212,7 @@ export function summarize(p: PlankBlockParameters): PlankBlockSummary {
     if (edge && catchAtEdge) edge.time = catchTime;
     const segment: PlankBlockSegment = {
       ...current,
+      appliedForce: p.force,
       startTime: time,
       endTime: time + (edge ? edge.time : duration),
       aBlock,
@@ -237,31 +247,34 @@ export function summarize(p: PlankBlockParameters): PlankBlockSummary {
  * Each segment is analytic; contact-speed equality and plank stopping are
  * resolved as events so neither contact is numerically driven through rest.
  */
-function summarizeRoughGround(p: PlankBlockParameters): PlankBlockSummary {
+function summarizeContacts(p: PlankBlockParameters): PlankBlockSummary {
   const m = p.blockMass, M = p.plankMass, total = m + M;
   const contactLimit = p.friction * m * GRAVITY;
   const groundLimit = (p.groundFriction ?? 0) * total * GRAVITY;
-  const blockApplied = p.target === 'block' ? p.force : 0;
-  const plankApplied = p.target === 'plank' ? p.force : 0;
+  const forceStart = p.forceStart ?? 0, forceEnd = p.forceEnd ?? MAX_DURATION;
+  const thresholdForce = groundLimit === 0 ? (p.target === 'plank'
+    ? p.friction * total * GRAVITY : p.friction * m * GRAVITY * total / M) : null;
   const forceTolerance = 32 * Number.EPSILON * Math.max(1, p.force, contactLimit, groundLimit);
   const segments: PlankBlockSegment[] = [];
   let current = { xBlock: p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
   let time = 0;
   let equalSpeedTime: number | null = p.blockSpeed === p.plankSpeed ? 0 : null;
 
-  function forces() {
+  function forces(force: number) {
+    const blockApplied = p.target === 'block' ? force : 0;
+    const plankApplied = p.target === 'plank' ? force : 0;
     const relativeVelocity = current.vBlock - current.vPlank;
     const sameSpeed = relativeVelocity === 0;
     const groundMoving = current.vPlank !== 0;
     // Both contacts may support a static load without either body moving.
-    if (sameSpeed && !groundMoving && p.force <= groundLimit + forceTolerance
+    if (sameSpeed && !groundMoving && force <= groundLimit + forceTolerance
         && blockApplied <= contactLimit + forceTolerance) {
       return { aBlock: 0, aPlank: 0, blockFriction: -blockApplied,
-        groundFriction: -p.force, frictionKind: 'static' as const,
+        groundFriction: -force, frictionKind: 'static' as const,
         groundFrictionKind: 'static' as const, phase: 'common' as const };
     }
     const commonGround = -(groundMoving ? Math.sign(current.vPlank) : 1) * groundLimit;
-    const commonAcceleration = (p.force + commonGround) / total;
+    const commonAcceleration = (force + commonGround) / total;
     const requiredContact = m * commonAcceleration - blockApplied;
     if (sameSpeed && Math.abs(requiredContact) <= contactLimit + forceTolerance
         && (groundMoving || commonAcceleration > 0)) {
@@ -289,33 +302,36 @@ function summarizeRoughGround(p: PlankBlockParameters): PlankBlockSummary {
   }
 
   for (let pass = 0; pass < 64; pass += 1) {
-    const contact = forces();
+    const appliedForce = !p.timedForce || (time >= forceStart && time < forceEnd) ? p.force : 0;
+    const contact = forces(appliedForce);
     const relativeVelocity = current.vBlock - current.vPlank;
     const relativeAcceleration = contact.phase === 'common' ? 0 : contact.aBlock - contact.aPlank;
     const catchTime = relativeVelocity * relativeAcceleration < 0 ? -relativeVelocity / relativeAcceleration : Infinity;
     const stopTime = current.vPlank * contact.aPlank < 0 ? -current.vPlank / contact.aPlank : Infinity;
     const remaining = MAX_DURATION - time;
-    const duration = Math.min(remaining, catchTime, stopTime);
+    const switchTime = p.timedForce ? Math.min(...[forceStart, forceEnd].filter(value => value > time)) : Infinity;
+    const duration = Math.min(remaining, catchTime, stopTime, switchTime - time);
     const accelerationRoundoff = 8 * Number.EPSILON * (Math.abs(contact.aBlock) + Math.abs(contact.aPlank));
     const edge = firstEdge(current.xBlock - current.xPlank, relativeVelocity, relativeAcceleration,
       p.length, duration, accelerationRoundoff);
     const eventTolerance = 64 * Number.EPSILON * Math.max(1, duration);
     const caught = Number.isFinite(catchTime) && Math.abs(catchTime - duration) <= eventTolerance;
     const stopped = Number.isFinite(stopTime) && Math.abs(stopTime - duration) <= eventTolerance;
-    const segment: PlankBlockSegment = { ...current, ...contact, startTime: time,
-      endTime: time + (edge ? edge.time : duration) };
+    const switched = Number.isFinite(switchTime) && Math.abs(switchTime - time - duration) <= eventTolerance;
+    const segment: PlankBlockSegment = { ...current, ...contact, appliedForce, startTime: time,
+      endTime: edge ? time + edge.time : switched ? switchTime : time + duration };
     segments.push(segment);
     if (edge) {
       if (caught && Math.abs(edge.time - catchTime) <= eventTolerance) equalSpeedTime ??= segment.endTime;
       return { endTime: segment.endTime, exitTime: segment.endTime, exitSide: edge.side,
-        equalSpeedTime, thresholdForce: null, initialRegime: segments[0].phase, segments };
+        equalSpeedTime, thresholdForce, initialRegime: segments[0].phase, segments };
     }
     // A contact event at 20 s still needs its right-hand (possibly static) forces.
-    if (duration === remaining && !caught && !stopped) return { endTime: MAX_DURATION, exitTime: null, exitSide: null,
+    if (duration === remaining && !caught && !stopped && !switched) return { endTime: MAX_DURATION, exitTime: null, exitSide: null,
       equalSpeedTime: caught ? equalSpeedTime ?? MAX_DURATION : equalSpeedTime,
-      thresholdForce: null, initialRegime: segments[0].phase, segments };
-    time = segment.endTime;
+      thresholdForce, initialRegime: segments[0].phase, segments };
     current = advance(segment, duration);
+    time = segment.endTime;
     if (caught) {
       const sharedSpeed = (m * current.vBlock + M * current.vPlank) / total;
       current.vBlock = sharedSpeed; current.vPlank = sharedSpeed;
@@ -341,6 +357,7 @@ export function stateAt(p: PlankBlockParameters, requestedTime: number): PlankBl
   const relativePosition = endedAtEdge ? (summary.exitSide === 'left' ? 0 : p.length) : motion.xBlock - motion.xPlank;
   const relativeVelocity = segment.phase === 'common' ? 0 : motion.vBlock - motion.vPlank;
   return {
+    appliedForce: segment.appliedForce,
     time,
     ...motion,
     xBlock: endedAtEdge ? motion.xPlank + relativePosition : motion.xBlock,

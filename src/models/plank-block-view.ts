@@ -42,7 +42,7 @@ export function mountPlankBlock(root: HTMLElement) {
       <p id="plank-view-status" class="plank-view-note">坐标比例由你设定 · 箭头长度仅示意</p>
       <div class="plank-explanation"><strong id="plank-phase" role="status"></strong><p id="plank-explanation"></p></div>
       <div class="playback">
-        <div class="plank-events" aria-label="跳到关键时刻"><button id="plank-event-initial" class="quiet-button">初始状态</button><button id="plank-event-equal" class="quiet-button">速度相等</button><button id="plank-event-edge" class="quiet-button">到达板端</button></div>
+        <div class="plank-events" aria-label="跳到关键时刻"><button id="plank-event-initial" class="quiet-button">初始状态</button><button id="plank-event-equal" class="quiet-button">速度相等</button><button id="plank-event-edge" class="quiet-button">到达板端</button><button id="plank-event-force-start" class="quiet-button">加入外力</button><button id="plank-event-force-end" class="quiet-button">撤去外力</button></div>
         <div class="timeline"><label for="plank-progress">实验进度</label><input id="plank-progress" aria-label="实验进度" type="range" min="0" max="1000" step="1" value="0"/><output id="plank-time">0.000 s</output></div>
       </div>
       <section class="plank-velocity-panel" id="plank-velocity-panel" aria-label="速度—时间图像"></section>
@@ -60,13 +60,21 @@ export function mountPlankBlock(root: HTMLElement) {
     <aside class="controls-panel plank-controls" aria-label="实验设置">
       <h2>实验参数</h2>
       <label class="plank-target-label" for="plank-target">拉力作用对象<select id="plank-target" aria-label="拉力作用对象"><option value="plank">拉木板</option><option value="block">拉物块</option></select></label>
-      <p class="plank-direction-note">拉力恒定向右；初速度可正可负。</p>
+      <p class="plank-direction-note">拉力作用时恒定向右；初速度可正可负。</p>
       <div class="plank-parameter-grid">
         ${parameter('blockMass', '物块质量', 'kg')}${parameter('plankMass', '木板质量', 'kg')}
         ${parameter('blockSpeed', '物块初速度', 'm/s')}${parameter('plankSpeed', '木板初速度', 'm/s')}
         ${parameter('friction', '板块间摩擦因数', '')}${parameter('groundFriction', '板与地面摩擦因数', '')}
         ${parameter('force', '水平拉力', 'N')}${parameter('length', '木板长度', 'm')}
       </div>
+      <form id="plank-force-time-form" class="plank-force-time-form" novalidate>
+        <div class="plank-force-time-heading"><h3>外力作用时间</h3><label><input id="plank-force-always" type="checkbox" checked/>全程施力</label></div>
+        <div class="plank-force-time-inputs"><label>开始作用 / s<input id="plank-force-start" type="number" aria-label="外力开始时间" value="0" min="0" max="20" step="any" inputmode="decimal" required/></label><label>停止作用 / s<input id="plank-force-end" type="number" aria-label="外力停止时间" value="20" min="0" max="20" step="any" inputmode="decimal" required/></label></div>
+        <button type="submit" class="quiet-button">应用时间</button>
+        <p id="plank-force-time-error" class="plank-chart-range-error" role="alert" hidden></p>
+        <p class="plank-force-time-note">设置后点击“应用时间”；从开始时刻加入外力，停止时刻起撤去。时间范围 0–20 s。</p>
+      </form>
+      <p id="plank-force-status" class="plank-parameter-note" role="status"></p>
       <p class="plank-parameter-note">初速度：正值向右，负值向左。改变参数后回到初始状态。</p>
       <p id="plank-threshold-note" class="plank-parameter-note"></p>
       <details class="plank-assumptions"><summary>模型约定</summary><p>水平地面，竖直受力平衡。板块间摩擦因数为 μ₁，板与地面为 μ₂；μ₂ = 0 时地面光滑。两处均取最大静摩擦力等于滑动摩擦力，上限分别为 μ₁mg 和 μ₂(m+M)g，静止时实际静摩擦力按需要取值。忽略物块尺寸，从木板中点出发；到达板端或观察满 ${MAX_DURATION} 秒时暂停，不演示离板后运动。g = ${GRAVITY} m/s²。</p></details>
@@ -128,10 +136,10 @@ export function mountPlankBlock(root: HTMLElement) {
     }
     const plankCenter = plankX + plankWidth / 2;
     arrow(blockX, 68, state.vBlock, 'velocity', 'v物');
-    arrow(blockX, 103, params.target === 'block' ? params.force : 0, 'force', 'F');
+    arrow(blockX, 103, params.target === 'block' ? state.appliedForce : 0, 'force', 'F');
     arrow(blockX, 135, state.blockFriction, 'friction', 'f物');
     arrow(plankCenter, 267, state.vPlank, 'velocity', 'v板');
-    arrow(plankCenter, 300, params.target === 'plank' ? params.force : 0, 'force', 'F');
+    arrow(plankCenter, 300, params.target === 'plank' ? state.appliedForce : 0, 'force', 'F');
     arrow(plankCenter, 333, state.plankFriction, 'friction', 'f板');
     arrow(plankCenter, 366, state.groundFriction, 'friction', 'f地');
     el('plank-motion-arrows').innerHTML = arrows.join('');
@@ -142,6 +150,7 @@ export function mountPlankBlock(root: HTMLElement) {
     stage.dataset.frictionKind = state.frictionKind;
     stage.dataset.groundFriction = `${state.groundFriction}`;
     stage.dataset.groundFrictionKind = state.groundFrictionKind;
+    stage.dataset.appliedForce = `${state.appliedForce}`;
     stage.dataset.endTime = `${summary.endTime}`;
     for (const [body, position, velocity, acceleration, friction, net] of [
       ['block', state.xBlock, state.vBlock, state.aBlock, state.blockFriction, state.blockNet],
@@ -157,8 +166,11 @@ export function mountPlankBlock(root: HTMLElement) {
     el('plank-ground-friction-value').textContent = signed(state.groundFriction, 'N');
     el('plank-relative-velocity-value').textContent = signed(state.relativeVelocity, 'm/s');
     el('plank-relative-marker').style.left = `${Math.max(0, Math.min(100, 100 * state.relativePosition / params.length))}%`;
-    el('plank-block-equation-value').textContent = `${fixed(params.target === 'block' ? params.force : 0)} + (${fixed(state.blockFriction)}) = ${fixed(params.blockMass)} × (${fixed(state.aBlock)})`;
-    el('plank-plank-equation-value').textContent = `${fixed(params.target === 'plank' ? params.force : 0)} + (${fixed(state.plankFriction)}) + (${fixed(state.groundFriction)}) = ${fixed(params.plankMass)} × (${fixed(state.aPlank)})`;
+    el('plank-block-equation-value').textContent = `${fixed(params.target === 'block' ? state.appliedForce : 0)} + (${fixed(state.blockFriction)}) = ${fixed(params.blockMass)} × (${fixed(state.aBlock)})`;
+    el('plank-plank-equation-value').textContent = `${fixed(params.target === 'plank' ? state.appliedForce : 0)} + (${fixed(state.plankFriction)}) + (${fixed(state.groundFriction)}) = ${fixed(params.plankMass)} × (${fixed(state.aPlank)})`;
+    const forcePhase = state.endedAtEdge ? '到达板端，保留结束瞬间受力' : !params.timedForce ? '全程施力' : time < (params.forceStart ?? 0) ? '等待加入外力' : time < (params.forceEnd ?? MAX_DURATION) ? '外力作用中' : '外力已撤去';
+    const forceStatus = `${forcePhase} · 当前外力 ${fixed(state.appliedForce)} N`;
+    if (el('plank-force-status').textContent !== forceStatus) el('plank-force-status').textContent = forceStatus;
     const edge = state.endedAtEdge;
     const finished = time >= summary.endTime;
     let phase: string, explanation: string;
@@ -204,6 +216,7 @@ export function mountPlankBlock(root: HTMLElement) {
     if (running) frame = requestAnimationFrame(tick);
   }
   function syncInputs() {
+    el('plank-force-time-error').hidden = true;
     for (const key of Object.keys(fields) as NumericParameter[]) {
       el<HTMLInputElement>(fields[key]).value = `${params[key]}`;
       el<HTMLInputElement>(`${fields[key]}-number`).value = `${params[key]}`;
@@ -213,6 +226,11 @@ export function mountPlankBlock(root: HTMLElement) {
     equalButton.title = summary.equalSpeedTime === null ? '本次观察内，两者尚未达到相同速度' : `t = ${fixed(summary.equalSpeedTime, 3)} s`;
     edgeButton.disabled = summary.exitTime === null;
     edgeButton.title = summary.exitTime === null ? `${MAX_DURATION} 秒内不会到达板端` : `t = ${fixed(summary.exitTime, 3)} s`;
+    el<HTMLInputElement>('plank-force-always').checked = !params.timedForce;
+    el<HTMLInputElement>('plank-force-start').value = `${params.forceStart ?? 0}`;
+    el<HTMLInputElement>('plank-force-end').value = `${params.forceEnd ?? MAX_DURATION}`;
+    el<HTMLButtonElement>('plank-event-force-start').disabled = !params.timedForce || (params.forceStart ?? 0) > summary.endTime;
+    el<HTMLButtonElement>('plank-event-force-end').disabled = !params.timedForce || (params.forceEnd ?? MAX_DURATION) > summary.endTime;
     el('plank-threshold-note').textContent = summary.thresholdForce !== null
       ? `地面光滑时，两者速度相等后共同运动的拉力上限为 ${fixed(summary.thresholdForce)} N；这不保证此前已经共同运动。`
       : `板与地面的最大摩擦力为 ${fixed(params.groundFriction * (params.blockMass + params.plankMass) * GRAVITY)} N；实际受力取决于木板的运动状态。`;
@@ -245,6 +263,26 @@ export function mountPlankBlock(root: HTMLElement) {
   el('plank-event-initial').addEventListener('click', () => seek(0));
   equalButton.addEventListener('click', () => seek(summary.equalSpeedTime));
   edgeButton.addEventListener('click', () => seek(summary.exitTime));
+  el('plank-event-force-start').addEventListener('click', () => seek(params.forceStart ?? 0));
+  el('plank-event-force-end').addEventListener('click', () => seek(params.forceEnd ?? MAX_DURATION));
+  function applyForceTimes() {
+    const start = el<HTMLInputElement>('plank-force-start'), end = el<HTMLInputElement>('plank-force-end');
+    const error = el('plank-force-time-error');
+    if (!start.validity.valid || !end.validity.valid || !Number.isFinite(start.valueAsNumber) || !Number.isFinite(end.valueAsNumber)
+        || start.valueAsNumber > end.valueAsNumber) {
+      error.textContent = '请填写 0–20 s 内的时间，停止时间不得早于开始时间。'; error.hidden = false;
+      el<HTMLInputElement>('plank-force-always').checked = !params.timedForce;
+      return;
+    }
+    params = { ...params, timedForce: true, forceStart: start.valueAsNumber, forceEnd: end.valueAsNumber };
+    error.hidden = true; summary = summarize(params); syncInputs(); reset();
+  }
+  el('plank-force-time-form').addEventListener('submit', event => { event.preventDefault(); applyForceTimes() });
+  el<HTMLInputElement>('plank-force-always').addEventListener('change', event => {
+    if (!(event.target as HTMLInputElement).checked) { applyForceTimes(); return }
+    params.timedForce = false; el('plank-force-time-error').hidden = true;
+    summary = summarize(params); syncInputs(); reset();
+  });
   follow.addEventListener('change', render);
   el('plank-home').addEventListener('click', () => { follow.checked = false; viewport.home() });
   el('plank-locate').addEventListener('click', () => { const state = stateAt(params, time); viewport.centerOn(state.xPlank + params.length / 2, 0) });

@@ -563,6 +563,70 @@ test('manual axes persist through scrubbing, reset and parameter edits, and rest
   await expect(page.locator('#plank-chart-range-mode')).toHaveText('自动范围');
 });
 
+test('scheduled force starts and stops at the chosen times in the animation, equations and velocity curves', async ({ page }) => {
+  await edit(page, '水平拉力', '4'); await edit(page, '板块间摩擦因数', '0.8');
+  await edit(page, '物块初速度', '0'); await edit(page, '木板长度', '10');
+  await page.getByLabel('外力开始时间', { exact: true }).fill('2');
+  await page.getByLabel('外力停止时间', { exact: true }).fill('5');
+  await page.getByRole('button', { name: '应用时间', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: '全程施力', exact: true })).not.toBeChecked();
+  expect((await state(page)).aPlank).toBe(0);
+  await expect(page.locator('#plank-force-status')).toContainText('等待加入外力');
+  await expect(page.locator('#plank-motion-arrows text').filter({ hasText: /^F$/ })).toHaveCount(0);
+  const line = await chartLine(page, 'plank');
+  expect(line.some(point => Math.abs(point.x - (64 + 2 / 20 * 556)) < 1e-8)).toBe(true);
+  expect(line.some(point => Math.abs(point.x - (64 + 5 / 20 * 556)) < 1e-8)).toBe(true);
+  await page.getByRole('button', { name: '加入外力', exact: true }).click();
+  expect(await state(page)).toMatchObject({ time: 2, vPlank: 0, aPlank: 1 });
+  await expect(page.locator('#plank-force-status')).toContainText('外力作用中');
+  await expect(page.locator('#plank-motion-arrows text').filter({ hasText: /^F$/ })).toHaveCount(1);
+  await expect(page.locator('#plank-plank-equation-value')).toContainText('4.00 +');
+  await capture(page, 'plank-timed-force-on');
+  await page.getByRole('button', { name: '撤去外力', exact: true }).click();
+  expect(await state(page)).toMatchObject({ time: 5, vBlock: 3, vPlank: 3, aBlock: 0, aPlank: 0 });
+  await expect(page.locator('#plank-force-status')).toContainText('外力已撤去');
+  await expect(page.locator('#plank-motion-arrows text').filter({ hasText: /^F$/ })).toHaveCount(0);
+  await expect(page.locator('#plank-plank-equation-value')).toContainText('0.00 +');
+  await expect(page.locator('#plank-chart-plank-value')).toHaveText('3.00 m/s');
+  await capture(page, 'plank-timed-force-off');
+  await page.locator('#plank-progress').evaluate(input => { (input as HTMLInputElement).value = '300'; input.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(await state(page)).toMatchObject({ time: 6, vPlank: 3, xPlank: 7.5 });
+  await page.getByRole('checkbox', { name: '全程施力', exact: true }).check();
+  expect((await state(page)).time).toBe(0); expect((await state(page)).aPlank).toBe(1);
+  await edit(page, '板块间摩擦因数', '0'); await edit(page, '木板长度', '4'); await edit(page, '物块初速度', '1');
+  await page.getByRole('button', { name: '应用时间', exact: true }).click();
+  await page.getByRole('button', { name: '到达板端', exact: true }).click();
+  expect((await state(page)).time).toBe(2);
+  await expect(page.locator('#plank-force-status')).toContainText('保留结束瞬间受力');
+  await expect(page.locator('#plank-force-status')).toContainText('0.00 N');
+});
+
+test('timing validation preserves the experiment and ground friction still stops it after removal on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const initial = await state(page), curve = await chartLine(page, 'block');
+  await page.getByLabel('外力开始时间', { exact: true }).fill('3');
+  await page.getByLabel('外力停止时间', { exact: true }).fill('2');
+  await page.getByRole('button', { name: '应用时间', exact: true }).tap();
+  await expect(page.locator('#plank-force-time-error')).toBeVisible();
+  expect(await state(page)).toEqual(initial); expect(await chartLine(page, 'block')).toEqual(curve);
+  await edit(page, '水平拉力', '8'); await edit(page, '板块间摩擦因数', '0.8');
+  await edit(page, '板与地面摩擦因数', '0.1'); await edit(page, '物块初速度', '0'); await edit(page, '木板长度', '10');
+  await page.getByLabel('外力开始时间', { exact: true }).fill('1');
+  await page.getByLabel('外力停止时间', { exact: true }).fill('2');
+  await page.getByRole('button', { name: '应用时间', exact: true }).tap();
+  await page.getByRole('button', { name: '撤去外力', exact: true }).tap();
+  expect((await state(page)).vPlank).toBeCloseTo(1.02, 9);
+  expect((await state(page)).aPlank).toBeCloseTo(-0.98, 9);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await capture(page, 'plank-timed-force-phone');
+  await page.locator('#plank-progress').focus(); await page.locator('#plank-progress').press('End');
+  expect((await state(page)).vPlank).toBe(0);
+  await page.locator('#plank-restore').click();
+  await expect(page.getByRole('checkbox', { name: '全程施力', exact: true })).toBeChecked();
+  await expect(page.getByLabel('外力开始时间', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('外力停止时间', { exact: true })).toHaveValue('20');
+});
+
 test('Pages subdirectory caches the new model for offline reopening and interaction', async ({ page, context }) => {
   const url = 'http://127.0.0.1:4174/physics-lab/#/experiment/plank-block';
   await page.goto(url);
@@ -582,6 +646,10 @@ test('Pages subdirectory caches the new model for offline reopening and interact
   await page.getByRole('button', { name: '应用范围', exact: true }).click();
   await expect(page.getByLabel('时间最大值', { exact: true })).toHaveValue('2');
   await expect(page.locator('#plank-chart-range-mode')).toContainText('手动范围');
+  await page.getByLabel('外力开始时间', { exact: true }).fill('0.1');
+  await page.getByLabel('外力停止时间', { exact: true }).fill('0.2');
+  await page.getByRole('button', { name: '应用时间', exact: true }).click();
+  await expect(page.getByRole('checkbox', { name: '全程施力', exact: true })).not.toBeChecked();
   expect((await state(page)).time).toBe(0);
   await page.locator('#plank-play').tap();
   await page.waitForTimeout(150);
