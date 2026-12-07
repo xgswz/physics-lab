@@ -6,7 +6,7 @@ import {
 import { createViewport, viewportTools } from '../viewport';
 
 const fields = {
-  blockMass: 'plank-block-mass', plankMass: 'plank-plank-mass', friction: 'plank-friction',
+  blockMass: 'plank-block-mass', plankMass: 'plank-plank-mass', friction: 'plank-friction', groundFriction: 'plank-ground-friction',
   force: 'plank-force', length: 'plank-length', blockSpeed: 'plank-block-speed', plankSpeed: 'plank-plank-speed'
 } as const;
 type NumericParameter = keyof typeof fields;
@@ -18,10 +18,10 @@ export function mountPlankBlock(root: HTMLElement) {
       <div class="playback-buttons plank-primary-playback"><button id="plank-play" class="primary-button">开始实验</button><button id="plank-reset" class="secondary-button">重置</button><label class="speed-picker">播放速度<select id="plank-playback-speed" aria-label="播放速度"><option value="1">正常 1×</option><option value="0.5">慢放 0.5×</option><option value="0.25">慢放 0.25×</option></select></label></div>
       <div class="legend plank-legend"><span><i class="line velocity-line"></i>速度</span><span><i class="line external-line"></i>外加拉力</span><span><i class="line plank-friction-line"></i>摩擦力</span></div>
       ${viewportTools('plank', { locateLabel: '定位木板', hint: '左右拖动画面查看位置' })}
-      <svg id="plank-stage" viewBox="0 0 900 390" role="img" aria-describedby="plank-pan-hint" aria-label="物块与木板在光滑水平地面上的运动，向右为正，横坐标单位为米；可左右拖动或用方向键平移视野">
+      <svg id="plank-stage" viewBox="0 0 900 430" role="img" aria-describedby="plank-pan-hint" aria-label="物块与木板在水平地面上的运动，两处摩擦因数均可调，向右为正，横坐标单位为米；可左右拖动或用方向键平移视野">
         <title>板块运动</title><desc>物块从木板中点出发，比较两者的速度、加速度和摩擦力。物块视为质点，画出的方块只用于识别。</desc>
         <defs>
-          <clipPath id="plank-clip"><rect x="55" y="36" width="790" height="316"/></clipPath>
+          <clipPath id="plank-clip"><rect x="55" y="36" width="790" height="356"/></clipPath>
           <marker id="plank-velocity-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#3079b3"/></marker>
           <marker id="plank-force-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#b77720"/></marker>
           <marker id="plank-friction-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#775aa5"/></marker>
@@ -32,9 +32,9 @@ export function mountPlankBlock(root: HTMLElement) {
           <path id="plank-initial-mark" stroke="#8da8a2" stroke-dasharray="5 5"/>
           <rect id="plank-board" y="205" height="30" rx="3" fill="#e9efee" stroke="#758f88" stroke-width="2"/>
           <text id="plank-board-label" y="226" text-anchor="middle" fill="#425c55" font-size="20">木板 M</text>
-          <rect id="plank-block" y="157" width="48" height="48" rx="4" fill="#147d70"/>
-          <circle id="plank-block-center" cy="181" r="3" fill="white"/>
-          <text id="plank-block-label" y="150" text-anchor="middle" fill="#147d70" font-size="20">物块 m</text>
+          <rect id="plank-block" y="173" width="32" height="32" rx="3" fill="#147d70"/>
+          <circle id="plank-block-center" cy="189" r="2.5" fill="white"/>
+          <text id="plank-block-label" y="166" text-anchor="middle" fill="#147d70" font-size="20">物块 m</text>
           <g id="plank-motion-arrows"></g>
         </g>
       </svg>
@@ -47,11 +47,12 @@ export function mountPlankBlock(root: HTMLElement) {
       <div class="plank-readings">
         <p class="plank-sign-note">取向右为正；木板位置指左端位置。</p>
         <table aria-label="物块与木板实时物理量"><thead><tr><th scope="col">物理量</th><th scope="col">物块 m</th><th scope="col">木板 M</th></tr></thead><tbody>
-          ${readingRow('位置 x', 'position')}${readingRow('速度 v', 'velocity')}${readingRow('加速度 a', 'acceleration')}${readingRow('摩擦力 f', 'friction')}${readingRow('合力', 'net')}
+          ${readingRow('位置 x', 'position')}${readingRow('速度 v', 'velocity')}${readingRow('加速度 a', 'acceleration')}${readingRow('板块间摩擦力', 'friction')}
+          <tr><th scope="row">地面摩擦力</th><td>—</td><td id="plank-ground-friction-value"></td></tr>${readingRow('合力', 'net')}
         </tbody></table>
         <div class="plank-relative-readings"><div><span>物块距木板左端</span><strong id="plank-relative-position-value"></strong></div><div><span>相对速度 v物 − v板</span><strong id="plank-relative-velocity-value"></strong></div></div>
         <div class="plank-relative-track" role="img" aria-label="物块在木板上的相对位置"><span>左端</span><div><i id="plank-relative-marker"></i></div><span>右端</span></div>
-        <div class="plank-equations"><p><strong>物块：F物 + f物 = ma物</strong><span id="plank-block-equation-value"></span></p><p><strong>木板：F板 + f板 = Ma板</strong><span id="plank-plank-equation-value"></span></p></div>
+        <div class="plank-equations"><p><strong>物块：F物 + f物 = ma物</strong><span id="plank-block-equation-value"></span></p><p><strong>木板：F板 + f板 + f地 = Ma板</strong><span id="plank-plank-equation-value"></span></p></div>
       </div>
     </div>
     <aside class="controls-panel plank-controls" aria-label="实验设置">
@@ -61,11 +62,12 @@ export function mountPlankBlock(root: HTMLElement) {
       <div class="plank-parameter-grid">
         ${parameter('blockMass', '物块质量', 'kg')}${parameter('plankMass', '木板质量', 'kg')}
         ${parameter('blockSpeed', '物块初速度', 'm/s')}${parameter('plankSpeed', '木板初速度', 'm/s')}
-        ${parameter('friction', '摩擦系数', '')}${parameter('force', '水平拉力', 'N')}${parameter('length', '木板长度', 'm')}
+        ${parameter('friction', '板块间摩擦因数', '')}${parameter('groundFriction', '板与地面摩擦因数', '')}
+        ${parameter('force', '水平拉力', 'N')}${parameter('length', '木板长度', 'm')}
       </div>
       <p class="plank-parameter-note">初速度：正值向右，负值向左。改变参数后回到初始状态。</p>
       <p id="plank-threshold-note" class="plank-parameter-note"></p>
-      <details class="plank-assumptions"><summary>模型约定</summary><p>光滑水平地面，竖直受力平衡。忽略物块尺寸，从木板中点出发；最大静摩擦力与滑动摩擦力均取 μmg。到达板端或观察满 ${MAX_DURATION} 秒时暂停，不演示离板后运动。g = ${GRAVITY} m/s²。</p></details>
+      <details class="plank-assumptions"><summary>模型约定</summary><p>水平地面，竖直受力平衡。板块间摩擦因数为 μ₁，板与地面为 μ₂；μ₂ = 0 时地面光滑。两处均取最大静摩擦力等于滑动摩擦力，上限分别为 μ₁mg 和 μ₂(m+M)g，静止时实际静摩擦力按需要取值。忽略物块尺寸，从木板中点出发；到达板端或观察满 ${MAX_DURATION} 秒时暂停，不演示离板后运动。g = ${GRAVITY} m/s²。</p></details>
       <button id="plank-restore" class="restore-button">恢复默认设置</button>
     </aside>
   </section>`;
@@ -95,19 +97,20 @@ export function mountPlankBlock(root: HTMLElement) {
     let grid = '', ticks = '';
     for (let x = Math.ceil(minX / step) * step; x <= maxX; x += step) {
       const zero = Math.abs(x) < step / 100;
-      grid += `<path d="M${sx(x)} 40V350" stroke="${zero ? '#a7b5b9' : '#edf0f2'}"/>`;
-      ticks += `<text x="${sx(x)}" y="377" text-anchor="middle">${+x.toFixed(2)}</text>`;
+      grid += `<path d="M${sx(x)} 40V390" stroke="${zero ? '#a7b5b9' : '#edf0f2'}"/>`;
+      ticks += `<text x="${sx(x)}" y="417" text-anchor="middle">${+x.toFixed(2)}</text>`;
     }
-    el('plank-axes').innerHTML = `${grid}<path d="M${left} 352H${right}" stroke="#a7b5b9"/><g fill="#63717b" font-size="20">${ticks}<text x="${right}" y="27" text-anchor="end">x / m</text></g>`;
+    el('plank-axes').innerHTML = `${grid}<path d="M${left} 392H${right}" stroke="#a7b5b9"/><g fill="#63717b" font-size="20">${ticks}<text x="${right}" y="27" text-anchor="end">x / m</text></g>`;
     const blockX = sx(state.xBlock), plankX = sx(state.xPlank), plankWidth = params.length * scale;
     el('plank-board').setAttribute('x', `${plankX}`);
     el('plank-board').setAttribute('width', `${plankWidth}`);
     el('plank-board-label').setAttribute('x', `${plankX + plankWidth / 2}`);
-    el('plank-block').setAttribute('x', `${blockX - 24}`);
+    el('plank-block').setAttribute('x', `${blockX - 16}`);
     el('plank-block-center').setAttribute('cx', `${blockX}`);
     el('plank-block-label').setAttribute('x', `${blockX}`);
     el('plank-initial-mark').setAttribute('d', `M${sx(params.length / 2)} 153V235`);
-    const maxForce = Math.max(params.force, params.friction * params.blockMass * GRAVITY, 1);
+    const maxForce = Math.max(params.force, params.friction * params.blockMass * GRAVITY,
+      params.groundFriction * (params.blockMass + params.plankMass) * GRAVITY, 1);
     const arrows: string[] = [];
     function arrow(x: number, y: number, value: number, kind: 'velocity' | 'force' | 'friction', label: string) {
       if (Math.abs(value) < 1e-8) return;
@@ -123,12 +126,15 @@ export function mountPlankBlock(root: HTMLElement) {
     arrow(plankCenter, 267, state.vPlank, 'velocity', 'v板');
     arrow(plankCenter, 300, params.target === 'plank' ? params.force : 0, 'force', 'F');
     arrow(plankCenter, 333, state.plankFriction, 'friction', 'f板');
+    arrow(plankCenter, 366, state.groundFriction, 'friction', 'f地');
     el('plank-motion-arrows').innerHTML = arrows.join('');
 
     for (const key of ['time', 'xBlock', 'xPlank', 'vBlock', 'vPlank', 'aBlock', 'aPlank', 'relativePosition', 'relativeVelocity'] as const) stage.dataset[key] = `${state[key]}`;
     stage.dataset.running = `${running}`;
     stage.dataset.phase = state.phase;
     stage.dataset.frictionKind = state.frictionKind;
+    stage.dataset.groundFriction = `${state.groundFriction}`;
+    stage.dataset.groundFrictionKind = state.groundFrictionKind;
     stage.dataset.endTime = `${summary.endTime}`;
     for (const [body, position, velocity, acceleration, friction, net] of [
       ['block', state.xBlock, state.vBlock, state.aBlock, state.blockFriction, state.blockNet],
@@ -141,10 +147,11 @@ export function mountPlankBlock(root: HTMLElement) {
       el(`plank-${body}-net-value`).textContent = signed(net, 'N');
     }
     el('plank-relative-position-value').textContent = `${fixed(state.relativePosition)} / ${fixed(params.length)} m`;
+    el('plank-ground-friction-value').textContent = signed(state.groundFriction, 'N');
     el('plank-relative-velocity-value').textContent = signed(state.relativeVelocity, 'm/s');
     el('plank-relative-marker').style.left = `${Math.max(0, Math.min(100, 100 * state.relativePosition / params.length))}%`;
     el('plank-block-equation-value').textContent = `${fixed(params.target === 'block' ? params.force : 0)} + (${fixed(state.blockFriction)}) = ${fixed(params.blockMass)} × (${fixed(state.aBlock)})`;
-    el('plank-plank-equation-value').textContent = `${fixed(params.target === 'plank' ? params.force : 0)} + (${fixed(state.plankFriction)}) = ${fixed(params.plankMass)} × (${fixed(state.aPlank)})`;
+    el('plank-plank-equation-value').textContent = `${fixed(params.target === 'plank' ? params.force : 0)} + (${fixed(state.plankFriction)}) + (${fixed(state.groundFriction)}) = ${fixed(params.plankMass)} × (${fixed(state.aPlank)})`;
     const edge = state.endedAtEdge;
     const finished = time >= summary.endTime;
     let phase: string, explanation: string;
@@ -152,14 +159,17 @@ export function mountPlankBlock(root: HTMLElement) {
       phase = '到达板端，演示暂停';
       explanation = `物块到达木板${summary.exitSide === 'left' ? '左' : '右'}端。表中保留到达板端瞬间的接触受力，不演示离板后运动。`;
     } else if (state.phase === 'common') {
-      phase = '相对静止 · 共同运动';
-      explanation = state.blockFriction === 0 ? '两者速度相等，所需摩擦力为零，保持相对静止。' : '静摩擦力使两者加速度相等，速度相等并保持相对静止；静摩擦力不一定等于 μmg。';
+      phase = state.vBlock === 0 && state.aBlock === 0 ? '相对静止 · 两者静止' : '相对静止 · 共同运动';
+      explanation = state.blockFriction === 0 ? '两者速度相等，所需板块间摩擦力为零，保持相对静止。' : '板块间静摩擦力使两者加速度相等，保持相对静止；静摩擦力不一定达到上限。';
     } else {
       phase = '相对滑动';
       explanation = Math.abs(state.relativeVelocity) < 1e-8
         ? '此刻速度相等，但维持共同运动所需的静摩擦力超过最大值，两者即将再次相对滑动。'
         : `物块相对木板向${state.relativeVelocity > 0 ? '右' : '左'}滑动；滑动摩擦力阻碍相对运动，两者所受摩擦力等大反向。`;
     }
+    if (params.groundFriction > 0) explanation += state.groundFrictionKind === 'static'
+      ? ' 木板相对地面静止，地面静摩擦力按平衡需要取值。'
+      : ' 木板相对地面滑动，地面摩擦力阻碍木板相对地面的运动。';
     if (finished && !edge) explanation += ` 已观察 ${MAX_DURATION} 秒，演示暂停；不表示两者停止运动。`;
     if (el('plank-phase').textContent !== phase) el('plank-phase').textContent = phase;
     if (el('plank-explanation').textContent !== explanation) el('plank-explanation').textContent = explanation;
@@ -193,7 +203,9 @@ export function mountPlankBlock(root: HTMLElement) {
     equalButton.title = summary.equalSpeedTime === null ? '本次观察内，两者尚未达到相同速度' : `t = ${fixed(summary.equalSpeedTime, 3)} s`;
     edgeButton.disabled = summary.exitTime === null;
     edgeButton.title = summary.exitTime === null ? `${MAX_DURATION} 秒内不会到达板端` : `t = ${fixed(summary.exitTime, 3)} s`;
-    el('plank-threshold-note').textContent = `两者速度相等时，共同运动的拉力上限为 ${fixed(summary.thresholdForce)} N；这不保证此前已经共同运动。`;
+    el('plank-threshold-note').textContent = summary.thresholdForce !== null
+      ? `地面光滑时，两者速度相等后共同运动的拉力上限为 ${fixed(summary.thresholdForce)} N；这不保证此前已经共同运动。`
+      : `板与地面的最大摩擦力为 ${fixed(params.groundFriction * (params.blockMass + params.plankMass) * GRAVITY)} N；实际受力取决于木板的运动状态。`;
   }
   function changeParameter(key: NumericParameter, raw: number) {
     if (!Number.isFinite(raw)) { syncInputs(); return }

@@ -145,7 +145,7 @@ test('signed initial velocities are independent and friction follows relative mo
 
 test('frictionless motion stops exactly at the first edge and supports pause, replay, reset and scrubbing', async ({ page }) => {
   await edit(page, '水平拉力', '0');
-  await edit(page, '摩擦系数', '0');
+  await edit(page, '板块间摩擦因数', '0');
   await expect(page.locator('#plank-event-equal')).toBeDisabled();
   await freeze(page);
   await page.locator('#plank-play').click();
@@ -180,10 +180,10 @@ test('frictionless motion stops exactly at the first edge and supports pause, re
   expect((await state(page)).time).toBe(0);
 });
 
-test('all seven parameter controls enforce their bounds and restore defaults without invalid states', async ({ page }) => {
+test('all eight parameter controls enforce their bounds and restore defaults without invalid states', async ({ page }) => {
   const ranges = [
     ['物块质量', '1', '10', '0.1'], ['木板质量', '1', '10', '0.1'],
-    ['摩擦系数', '0', '1', '0.01'], ['水平拉力', '0', '50', '1'],
+    ['板块间摩擦因数', '0', '1', '0.01'], ['板与地面摩擦因数', '0', '1', '0.01'], ['水平拉力', '0', '50', '1'],
     ['木板长度', '1', '10', '0.5'], ['物块初速度', '-10', '10', '0.5'], ['木板初速度', '-10', '10', '0.5']
   ];
   for (const [label, min, max, step] of ranges) {
@@ -200,7 +200,7 @@ test('all seven parameter controls enforce their bounds and restore defaults wit
   await edit(page, '物块初速度', '');
   await expect(page.getByLabel('物块初速度数值', { exact: true })).toHaveValue('-10');
   await page.getByRole('button', { name: '恢复默认设置', exact: true }).tap();
-  for (const [label, expected] of [['物块质量', '1'], ['木板质量', '3'], ['摩擦系数', '0.2'], ['水平拉力', '6'], ['木板长度', '4'], ['物块初速度', '3'], ['木板初速度', '0']]) {
+  for (const [label, expected] of [['物块质量', '1'], ['木板质量', '3'], ['板块间摩擦因数', '0.2'], ['板与地面摩擦因数', '0'], ['水平拉力', '6'], ['木板长度', '4'], ['物块初速度', '3'], ['木板初速度', '0']]) {
     await expect(page.getByLabel(`${label}数值`, { exact: true })).toHaveValue(expected);
   }
   expect((await state(page)).time).toBe(0);
@@ -273,6 +273,59 @@ test('horizontal panning and manual coordinate size preserve all physical state 
   await capture(page, 'plank-zoom-pan');
 });
 
+test('both friction controls independently change the real forces and changing one resets playback', async ({ page }) => {
+  await edit(page, '水平拉力', '0');
+  await edit(page, '木板长度', '10');
+  await edit(page, '物块初速度', '2');
+  await edit(page, '板与地面摩擦因数', '0.3');
+  expect((await state(page)).aPlank).toBe(0);
+  expect(await value(page.locator('#plank-ground-friction-value'))).toBeCloseTo(-1.96, 2);
+  await edit(page, '板块间摩擦因数', '0.1');
+  await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0.3');
+  expect((await state(page)).aBlock).toBeCloseTo(-0.98, 9);
+  expect(await value(page.locator('#plank-ground-friction-value'))).toBeCloseTo(-0.98, 2);
+  await edit(page, '板与地面摩擦因数', '0.01');
+  await expect(page.getByLabel('板块间摩擦因数数值', { exact: true })).toHaveValue('0.1');
+  expect((await state(page)).aPlank).toBeCloseTo((0.98 - 0.392) / 3, 9);
+  expect(await value(page.locator('#plank-ground-friction-value'))).toBeCloseTo(-0.392, 2);
+  await expect(page.locator('#plank-plank-equation-value')).toContainText('(-0.39)');
+  await capture(page, 'plank-two-frictions');
+  await freeze(page);
+  await page.locator('#plank-play').click();
+  await page.clock.runFor(200);
+  expect((await state(page)).time).toBeGreaterThan(0);
+  const slider = page.getByLabel('板与地面摩擦因数', { exact: true });
+  await slider.focus(); await slider.press('ArrowRight');
+  await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0.02');
+  expect((await state(page)).time).toBe(0);
+  await expect(page.locator('#plank-play')).toHaveText('开始实验');
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await capture(page, 'plank-two-frictions-phone');
+});
+
+test('ground friction brings common motion to rest and default restoration recovers a smooth floor', async ({ page }) => {
+  await edit(page, '木板长度', '10');
+  await edit(page, '水平拉力', '0');
+  await edit(page, '物块初速度', '2');
+  await edit(page, '木板初速度', '2');
+  await edit(page, '板块间摩擦因数', '0.8');
+  await edit(page, '板与地面摩擦因数', '0.1');
+  expect((await state(page)).aPlank).toBeCloseTo(-0.98, 9);
+  await page.locator('#plank-progress').focus(); await page.locator('#plank-progress').press('End');
+  const stopped = await state(page);
+  expect(stopped.vBlock).toBe(0); expect(stopped.vPlank).toBe(0);
+  expect(stopped.xPlank).toBeCloseTo(2 / 0.98, 9);
+  expect(await value(page.locator('#plank-ground-friction-value'))).toBe(0);
+  await expect(page.locator('#plank-phase')).toContainText('两者静止');
+  await capture(page, 'plank-ground-stopped');
+  await page.getByRole('button', { name: '恢复默认设置', exact: true }).click();
+  await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('板块间摩擦因数数值', { exact: true })).toHaveValue('0.2');
+  expect((await state(page)).aPlank).toBeCloseTo(7.96 / 3, 9);
+  await capture(page, 'plank-smaller-block');
+});
+
 test('Pages subdirectory caches the new model for offline reopening and interaction', async ({ page, context }) => {
   const url = 'http://127.0.0.1:4174/physics-lab/#/experiment/plank-block';
   await page.goto(url);
@@ -284,6 +337,8 @@ test('Pages subdirectory caches the new model for offline reopening and interact
   await page.getByRole('button', { name: '速度相等', exact: true }).tap();
   await expect(page.locator('#plank-phase')).toContainText('共同运动');
   await edit(page, '物块初速度', '-3');
+  await edit(page, '板与地面摩擦因数', '0.2');
+  await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0.2');
   expect((await state(page)).time).toBe(0);
   await page.locator('#plank-play').tap();
   await page.waitForTimeout(150);

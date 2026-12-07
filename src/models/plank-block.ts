@@ -2,6 +2,7 @@ export interface PlankBlockParameters {
   blockMass: number;
   plankMass: number;
   friction: number;
+  groundFriction?: number;
   force: number;
   length: number;
   blockSpeed: number;
@@ -22,6 +23,8 @@ export interface PlankBlockSegment {
   aBlock: number;
   aPlank: number;
   blockFriction: number;
+  groundFriction: number;
+  groundFrictionKind: PlankBlockFrictionKind;
   frictionKind: PlankBlockFrictionKind;
   phase: PlankBlockRegime;
 }
@@ -31,7 +34,7 @@ export interface PlankBlockSummary {
   exitTime: number | null;
   exitSide: 'left' | 'right' | null;
   equalSpeedTime: number | null;
-  thresholdForce: number;
+  thresholdForce: number | null;
   initialRegime: PlankBlockRegime;
   segments: PlankBlockSegment[];
 }
@@ -48,6 +51,8 @@ export interface PlankBlockState {
   relativeVelocity: number;
   blockFriction: number;
   plankFriction: number;
+  groundFriction: number;
+  groundFrictionKind: PlankBlockFrictionKind;
   blockNet: number;
   plankNet: number;
   phase: PlankBlockRegime | 'edge';
@@ -58,10 +63,11 @@ export interface PlankBlockState {
 
 export const GRAVITY = 9.8;
 export const MAX_DURATION = 20;
-export const DEFAULT_PLANK_BLOCK_PARAMETERS: PlankBlockParameters = {
+export const DEFAULT_PLANK_BLOCK_PARAMETERS: PlankBlockParameters & { groundFriction: number } = {
   blockMass: 1,
   plankMass: 3,
   friction: 0.2,
+  groundFriction: 0,
   force: 6,
   length: 4,
   blockSpeed: 3,
@@ -72,6 +78,7 @@ export const PLANK_BLOCK_PARAMETER_LIMITS = {
   blockMass: { min: 1, max: 10, step: 0.1 },
   plankMass: { min: 1, max: 10, step: 0.1 },
   friction: { min: 0, max: 1, step: 0.01 },
+  groundFriction: { min: 0, max: 1, step: 0.01 },
   force: { min: 0, max: 50, step: 1 },
   length: { min: 1, max: 10, step: 0.5 },
   blockSpeed: { min: -10, max: 10, step: 0.5 },
@@ -81,8 +88,8 @@ export const defaults = DEFAULT_PLANK_BLOCK_PARAMETERS;
 export const limits = PLANK_BLOCK_PARAMETER_LIMITS;
 
 function validate(p: PlankBlockParameters): void {
-  if (![p.blockMass, p.plankMass, p.friction, p.force, p.length, p.blockSpeed, p.plankSpeed].every(Number.isFinite)
-      || p.blockMass <= 0 || p.plankMass <= 0 || p.length <= 0 || p.friction < 0 || p.force < 0
+  if (![p.blockMass, p.plankMass, p.friction, p.groundFriction ?? 0, p.force, p.length, p.blockSpeed, p.plankSpeed].every(Number.isFinite)
+      || p.blockMass <= 0 || p.plankMass <= 0 || p.length <= 0 || p.friction < 0 || (p.groundFriction ?? 0) < 0 || p.force < 0
       || (p.target !== 'plank' && p.target !== 'block')) {
     throw new RangeError('Masses and length must be positive, friction and force nonnegative, and all parameters finite.');
   }
@@ -137,12 +144,14 @@ function advance(segment: PlankBlockSegment, duration: number) {
 
 /**
  * Exact piecewise motion until the point block first reaches either plank edge,
- * or 20 s. The floor is smooth and +x is right. xPlank is the left edge; the
+ * or 20 s. +x is right. xPlank is the left edge; the
  * block starts at the midpoint. Maximum static and kinetic friction both equal
  * mu*m*g. Sliding friction opposes relative velocity, not ground velocity.
+ * Zero ground friction uses the smooth-floor solution; otherwise resolve both contacts.
  */
 export function summarize(p: PlankBlockParameters): PlankBlockSummary {
   validate(p);
+  if ((p.groundFriction ?? 0) > 0) return summarizeRoughGround(p);
   const totalMass = p.blockMass + p.plankMass;
   const blockApplied = p.target === 'block' ? p.force : 0;
   const plankApplied = p.target === 'plank' ? p.force : 0;
@@ -199,6 +208,8 @@ export function summarize(p: PlankBlockParameters): PlankBlockSummary {
       aBlock,
       aPlank,
       blockFriction: blockFriction === 0 ? 0 : blockFriction,
+      groundFriction: 0,
+      groundFrictionKind: 'static',
       frictionKind: common ? 'static' : 'kinetic',
       phase: common ? 'common' : 'sliding',
     };
@@ -222,6 +233,102 @@ export function summarize(p: PlankBlockParameters): PlankBlockSummary {
   throw new Error('Unexpected number of constant-force motion phases.');
 }
 
+/** Two Coulomb contacts, with equal maximum static and kinetic coefficients.
+ * Each segment is analytic; contact-speed equality and plank stopping are
+ * resolved as events so neither contact is numerically driven through rest.
+ */
+function summarizeRoughGround(p: PlankBlockParameters): PlankBlockSummary {
+  const m = p.blockMass, M = p.plankMass, total = m + M;
+  const contactLimit = p.friction * m * GRAVITY;
+  const groundLimit = (p.groundFriction ?? 0) * total * GRAVITY;
+  const blockApplied = p.target === 'block' ? p.force : 0;
+  const plankApplied = p.target === 'plank' ? p.force : 0;
+  const forceTolerance = 32 * Number.EPSILON * Math.max(1, p.force, contactLimit, groundLimit);
+  const segments: PlankBlockSegment[] = [];
+  let current = { xBlock: p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
+  let time = 0;
+  let equalSpeedTime: number | null = p.blockSpeed === p.plankSpeed ? 0 : null;
+
+  function forces() {
+    const relativeVelocity = current.vBlock - current.vPlank;
+    const sameSpeed = relativeVelocity === 0;
+    const groundMoving = current.vPlank !== 0;
+    // Both contacts may support a static load without either body moving.
+    if (sameSpeed && !groundMoving && p.force <= groundLimit + forceTolerance
+        && blockApplied <= contactLimit + forceTolerance) {
+      return { aBlock: 0, aPlank: 0, blockFriction: -blockApplied,
+        groundFriction: -p.force, frictionKind: 'static' as const,
+        groundFrictionKind: 'static' as const, phase: 'common' as const };
+    }
+    const commonGround = -(groundMoving ? Math.sign(current.vPlank) : 1) * groundLimit;
+    const commonAcceleration = (p.force + commonGround) / total;
+    const requiredContact = m * commonAcceleration - blockApplied;
+    if (sameSpeed && Math.abs(requiredContact) <= contactLimit + forceTolerance
+        && (groundMoving || commonAcceleration > 0)) {
+      return { aBlock: commonAcceleration, aPlank: commonAcceleration,
+        blockFriction: requiredContact, groundFriction: commonGround,
+        frictionKind: 'static' as const, groundFrictionKind: 'kinetic' as const,
+        phase: 'common' as const };
+    }
+    for (const slipDirection of relativeVelocity !== 0 ? [Math.sign(relativeVelocity)] : [-1, 1]) {
+      const blockFriction = -slipDirection * contactLimit;
+      const plankDrive = plankApplied - blockFriction;
+      const groundSticks = !groundMoving && Math.abs(plankDrive) <= groundLimit + forceTolerance;
+      const groundFriction = groundSticks ? -plankDrive
+        : -(groundMoving ? Math.sign(current.vPlank) : Math.sign(plankDrive)) * groundLimit;
+      const aBlock = (blockApplied + blockFriction) / m;
+      const aPlank = groundSticks ? 0 : (plankDrive + groundFriction) / M;
+      if (relativeVelocity !== 0 || slipDirection * (aBlock - aPlank) > 0) {
+        return { aBlock, aPlank, blockFriction, groundFriction,
+          frictionKind: 'kinetic' as const,
+          groundFrictionKind: groundSticks ? 'static' as const : 'kinetic' as const,
+          phase: 'sliding' as const };
+      }
+    }
+    throw new Error('Could not resolve the two friction contacts.');
+  }
+
+  for (let pass = 0; pass < 64; pass += 1) {
+    const contact = forces();
+    const relativeVelocity = current.vBlock - current.vPlank;
+    const relativeAcceleration = contact.phase === 'common' ? 0 : contact.aBlock - contact.aPlank;
+    const catchTime = relativeVelocity * relativeAcceleration < 0 ? -relativeVelocity / relativeAcceleration : Infinity;
+    const stopTime = current.vPlank * contact.aPlank < 0 ? -current.vPlank / contact.aPlank : Infinity;
+    const remaining = MAX_DURATION - time;
+    const duration = Math.min(remaining, catchTime, stopTime);
+    const accelerationRoundoff = 8 * Number.EPSILON * (Math.abs(contact.aBlock) + Math.abs(contact.aPlank));
+    const edge = firstEdge(current.xBlock - current.xPlank, relativeVelocity, relativeAcceleration,
+      p.length, duration, accelerationRoundoff);
+    const eventTolerance = 64 * Number.EPSILON * Math.max(1, duration);
+    const caught = Number.isFinite(catchTime) && Math.abs(catchTime - duration) <= eventTolerance;
+    const stopped = Number.isFinite(stopTime) && Math.abs(stopTime - duration) <= eventTolerance;
+    const segment: PlankBlockSegment = { ...current, ...contact, startTime: time,
+      endTime: time + (edge ? edge.time : duration) };
+    segments.push(segment);
+    if (edge) {
+      if (caught && Math.abs(edge.time - catchTime) <= eventTolerance) equalSpeedTime ??= segment.endTime;
+      return { endTime: segment.endTime, exitTime: segment.endTime, exitSide: edge.side,
+        equalSpeedTime, thresholdForce: null, initialRegime: segments[0].phase, segments };
+    }
+    // A contact event at 20 s still needs its right-hand (possibly static) forces.
+    if (duration === remaining && !caught && !stopped) return { endTime: MAX_DURATION, exitTime: null, exitSide: null,
+      equalSpeedTime: caught ? equalSpeedTime ?? MAX_DURATION : equalSpeedTime,
+      thresholdForce: null, initialRegime: segments[0].phase, segments };
+    time = segment.endTime;
+    current = advance(segment, duration);
+    if (caught) {
+      const sharedSpeed = (m * current.vBlock + M * current.vPlank) / total;
+      current.vBlock = sharedSpeed; current.vPlank = sharedSpeed;
+      equalSpeedTime ??= time;
+    }
+    if (stopped) {
+      current.vPlank = 0;
+      if (caught || contact.phase === 'common') current.vBlock = 0;
+    }
+  }
+  throw new Error('Too many friction-contact events within the observation interval.');
+}
+
 /** At a catch-up event forces are the right-hand values; at an edge they are the last contact values. */
 export function stateAt(p: PlankBlockParameters, requestedTime: number): PlankBlockState {
   const summary = summarize(p);
@@ -243,6 +350,8 @@ export function stateAt(p: PlankBlockParameters, requestedTime: number): PlankBl
     relativeVelocity,
     blockFriction: segment.blockFriction,
     plankFriction: segment.blockFriction === 0 ? 0 : -segment.blockFriction,
+    groundFriction: segment.groundFriction,
+    groundFrictionKind: segment.groundFrictionKind,
     blockNet: p.blockMass * segment.aBlock,
     plankNet: p.plankMass * segment.aPlank,
     phase: endedAtEdge ? 'edge' : segment.phase,
