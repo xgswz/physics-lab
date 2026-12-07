@@ -273,6 +273,81 @@ test('horizontal panning and manual coordinate size preserve all physical state 
   await capture(page, 'plank-zoom-pan');
 });
 
+test('following keeps a fast plank centered in either direction during playback, zooming and seeking', async ({ page }) => {
+  await freeze(page);
+  const follow = page.getByRole('checkbox', { name: '跟随木板', exact: true });
+  await expect(follow).toBeChecked();
+  await edit(page, '水平拉力', '0');
+  for (const direction of [1, -1]) {
+    await edit(page, '物块初速度', `${10 * direction}`);
+    await edit(page, '木板初速度', `${10 * direction}`);
+    await page.locator('#plank-play').click();
+    await page.clock.runFor(1500);
+    await page.locator('#plank-play').click();
+    const moving = await state(page);
+    expect(direction * moving.xPlank).toBeGreaterThan(10);
+    expect(moving.vBlock).toBe(10 * direction);
+    expect(moving.vPlank).toBe(10 * direction);
+    expect((await camera(page)).x).toBeCloseTo(moving.xPlank + 2, 9);
+    const board = page.locator('#plank-board');
+    expect(Number(await board.getAttribute('x')) + Number(await board.getAttribute('width')) / 2).toBeCloseTo(450, 9);
+    await page.getByLabel('坐标每格距离', { exact: true }).fill('1');
+    await page.getByLabel('坐标每格距离', { exact: true }).press('Tab');
+    expect((await camera(page)).scale).toBe(50);
+    expect(await state(page)).toEqual(moving);
+    await expect(follow).toBeChecked();
+    await page.locator('#plank-progress').focus(); await page.locator('#plank-progress').press('End');
+    const end = await state(page);
+    expect(end.xPlank).toBe(200 * direction);
+    expect((await camera(page)).x).toBeCloseTo(end.xPlank + 2, 9);
+    expect((await camera(page)).scale).toBe(50);
+    await capture(page, direction > 0 ? 'plank-follow-right' : 'plank-follow-left');
+    await page.locator('#plank-event-initial').click();
+    expect((await camera(page)).x).toBe(2);
+    expect((await state(page)).xPlank).toBe(0);
+  }
+});
+
+test('manual viewing suspends following and re-enabling it preserves physics, playback and scale', async ({ page }) => {
+  await freeze(page);
+  await edit(page, '水平拉力', '0');
+  await edit(page, '物块初速度', '5'); await edit(page, '木板初速度', '5');
+  await page.locator('#plank-play').click(); await page.clock.runFor(500);
+  const follow = page.getByRole('checkbox', { name: '跟随木板', exact: true });
+  const moving = await state(page), original = await camera(page);
+  await follow.uncheck();
+  await page.clock.runFor(500);
+  expect((await state(page)).time).toBeGreaterThan(moving.time);
+  expect(await camera(page)).toEqual(original);
+  await follow.check();
+  expect((await camera(page)).x).toBeCloseTo((await state(page)).xPlank + 2, 9);
+  await expect(page.locator('#plank-play')).toHaveText('暂停');
+  await page.locator('#plank-play').click();
+  const paused = await state(page);
+  await page.locator('#plank-stage').focus(); await page.locator('#plank-stage').press('ArrowRight');
+  await expect(follow).not.toBeChecked();
+  expect(await state(page)).toEqual(paused);
+  await follow.check();
+  await page.locator('#plank-stage').scrollIntoViewIfNeeded();
+  const box = (await page.locator('#plank-stage').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down(); await page.mouse.move(box.x + box.width / 2 + 60, box.y + box.height / 2, { steps: 5 }); await page.mouse.up();
+  await expect(follow).not.toBeChecked();
+  expect(await state(page)).toEqual(paused);
+  await follow.check();
+  expect((await camera(page)).x).toBeCloseTo(paused.xPlank + 2, 9);
+  await page.locator('#plank-home').click();
+  await expect(follow).not.toBeChecked();
+  expect(await state(page)).toEqual(paused);
+  await page.locator('#plank-restore').click();
+  await expect(follow).toBeChecked();
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await follow.tap(); await expect(follow).not.toBeChecked();
+  await follow.tap(); await expect(follow).toBeChecked();
+  await capture(page, 'plank-follow-phone');
+});
+
 test('both friction controls independently change the real forces and changing one resets playback', async ({ page }) => {
   await edit(page, '水平拉力', '0');
   await edit(page, '木板长度', '10');

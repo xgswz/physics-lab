@@ -16,8 +16,8 @@ export function mountPlankBlock(root: HTMLElement) {
     <div class="experiment-panel">
       <div class="stage-heading"><h2>运动与水平受力</h2><span id="plank-run-status" role="status">准备就绪</span></div>
       <div class="playback-buttons plank-primary-playback"><button id="plank-play" class="primary-button">开始实验</button><button id="plank-reset" class="secondary-button">重置</button><label class="speed-picker">播放速度<select id="plank-playback-speed" aria-label="播放速度"><option value="1">正常 1×</option><option value="0.5">慢放 0.5×</option><option value="0.25">慢放 0.25×</option></select></label></div>
-      <div class="legend plank-legend"><span><i class="line velocity-line"></i>速度</span><span><i class="line external-line"></i>外加拉力</span><span><i class="line plank-friction-line"></i>摩擦力</span></div>
-      ${viewportTools('plank', { locateLabel: '定位木板', hint: '左右拖动画面查看位置' })}
+      <div class="legend plank-legend"><span><i class="line velocity-line"></i>速度</span><span><i class="line external-line"></i>外加拉力</span><span><i class="line plank-friction-line"></i>摩擦力</span><label class="plank-follow-control"><input id="plank-follow" type="checkbox" checked/>跟随木板</label></div>
+      ${viewportTools('plank', { locateLabel: '定位木板', hint: '左右拖动画面可暂停跟随' })}
       <svg id="plank-stage" viewBox="0 0 900 430" role="img" aria-describedby="plank-pan-hint" aria-label="物块与木板在水平地面上的运动，两处摩擦因数均可调，向右为正，横坐标单位为米；可左右拖动或用方向键平移视野">
         <title>板块运动</title><desc>物块从木板中点出发，比较两者的速度、加速度和摩擦力。物块视为质点，画出的方块只用于识别。</desc>
         <defs>
@@ -80,18 +80,21 @@ export function mountPlankBlock(root: HTMLElement) {
   const play = el<HTMLButtonElement>('plank-play');
   const speed = el<HTMLSelectElement>('plank-playback-speed');
   const progress = el<HTMLInputElement>('plank-progress');
+  const follow = el<HTMLInputElement>('plank-follow');
   const equalButton = el<HTMLButtonElement>('plank-event-equal');
   const edgeButton = el<HTMLButtonElement>('plank-event-edge');
   const left = 55, right = 845;
   const viewport = createViewport(stage, {
     scale: 100, axis: 'x', origin: () => ({ x: (left + right) / 2, y: 205 }),
     home: scale => ({ x: ((left + right) / 2 - left - 40) / scale, y: 0 }),
-    controls: el<HTMLElement>('plank-view-controls'), onChange: render
+    controls: el<HTMLElement>('plank-view-controls'), onChange: render,
+    onPan: () => { follow.checked = false }
   });
   const { sx } = viewport;
 
   function render() {
     const state = stateAt(params, time);
+    if (follow.checked) viewport.centerOn(state.xPlank + params.length / 2, 0, { notify: false });
     const { scale, gridSize: step } = viewport;
     const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
     let grid = '', ticks = '';
@@ -180,7 +183,10 @@ export function mountPlankBlock(root: HTMLElement) {
     if (el('plank-run-status').textContent !== status) el('plank-run-status').textContent = status;
     const plankVisible = plankX + plankWidth >= left && plankX <= right;
     const blockVisible = blockX >= left && blockX <= right;
-    el('plank-view-status').textContent = plankVisible && blockVisible ? '坐标比例由你设定 · 箭头长度仅示意 · 物块视为质点' : '装置已移出部分视野，可拖动、缩小或点击“定位木板”。';
+    el('plank-view-status').textContent = follow.checked
+      ? '正在跟随木板 · 坐标为地面位置 · 箭头长度仅示意 · 物块视为质点'
+      : plankVisible && blockVisible ? '手动视野 · 勾选“跟随木板”可继续跟随 · 箭头长度仅示意'
+      : '装置已移出部分视野，可勾选“跟随木板”、缩小或点击“定位木板”。';
   }
 
   function stop() { running = false; cancelAnimationFrame(frame); lastTimestamp = 0 }
@@ -235,9 +241,10 @@ export function mountPlankBlock(root: HTMLElement) {
   el('plank-event-initial').addEventListener('click', () => seek(0));
   equalButton.addEventListener('click', () => seek(summary.equalSpeedTime));
   edgeButton.addEventListener('click', () => seek(summary.exitTime));
-  el('plank-home').addEventListener('click', () => viewport.home());
+  follow.addEventListener('change', render);
+  el('plank-home').addEventListener('click', () => { follow.checked = false; viewport.home() });
   el('plank-locate').addEventListener('click', () => { const state = stateAt(params, time); viewport.centerOn(state.xPlank + params.length / 2, 0) });
-  el('plank-restore').addEventListener('click', () => { params = { ...defaults }; summary = summarize(params); speed.value = '1'; syncInputs(); reset(); viewport.reset() });
+  el('plank-restore').addEventListener('click', () => { params = { ...defaults }; summary = summarize(params); speed.value = '1'; follow.checked = true; syncInputs(); reset(); viewport.reset() });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
   document.addEventListener('visibilitychange', onVisibility);
   syncInputs(); render();

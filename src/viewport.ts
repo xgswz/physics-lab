@@ -5,6 +5,7 @@ interface ViewportOptions {
   home: (scale: number) => Point;
   controls?: HTMLElement;
   axis?: 'both' | 'x';
+  onPan?: () => void;
   onChange: () => void;
 }
 
@@ -73,8 +74,9 @@ export function createViewport(stage: SVGSVGElement, options: ViewportOptions) {
   }
   function onZoomIn() { setGridSize(gridSize() / 2) }
   function onZoomOut() { setGridSize(gridSize() * 2) }
-  function centerOn(x: number, y: number) {
-    center = { x, y }; publish(); options.onChange();
+  function centerOn(x: number, y: number, { notify = true } = {}) {
+    center = { x, y }; publish();
+    if (notify) options.onChange();
   }
   function point(event: PointerEvent): Point | null {
     const matrix = stage.getScreenCTM();
@@ -93,7 +95,11 @@ export function createViewport(stage: SVGSVGElement, options: ViewportOptions) {
     if (!drag || event.pointerId !== drag.id) return;
     const current = point(event);
     if (!current) return;
-    centerOn(drag.center.x - (current.x - drag.start.x) / scale, options.axis === 'x' ? drag.center.y : drag.center.y + (current.y - drag.start.y) / scale);
+    const nextX = drag.center.x - (current.x - drag.start.x) / scale;
+    const nextY = options.axis === 'x' ? drag.center.y : drag.center.y + (current.y - drag.start.y) / scale;
+    if (nextX === center.x && nextY === center.y) return;
+    options.onPan?.();
+    centerOn(nextX, nextY);
     event.preventDefault();
   }
   function onEnd(event: PointerEvent) {
@@ -109,7 +115,7 @@ export function createViewport(stage: SVGSVGElement, options: ViewportOptions) {
     const step = movement[event.key];
     if (!step || event.ctrlKey || event.metaKey || event.altKey) return;
     if (options.axis === 'x' && step.y !== 0) return;
-    event.preventDefault(); centerOn(center.x + step.x, center.y + step.y);
+    event.preventDefault(); options.onPan?.(); centerOn(center.x + step.x, center.y + step.y);
   }
   stage.classList.add('pannable-stage');
   stage.setAttribute('tabindex', '0');
