@@ -93,11 +93,11 @@ export function mountPlankBlock(root: HTMLElement) {
     onPan: () => { follow.checked = false }
   });
   const { sx } = viewport;
-  const renderVelocityChart = mountPlankVelocityChart(el<HTMLElement>('plank-velocity-panel'));
+  const velocityChart = mountPlankVelocityChart(el<HTMLElement>('plank-velocity-panel'));
 
   function render() {
     const state = stateAt(params, time);
-    renderVelocityChart(summary, state);
+    velocityChart.render(summary, state);
     if (follow.checked) viewport.centerOn(state.xPlank + params.length / 2, 0, { notify: false });
     const { scale, gridSize: step } = viewport;
     const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
@@ -248,7 +248,7 @@ export function mountPlankBlock(root: HTMLElement) {
   follow.addEventListener('change', render);
   el('plank-home').addEventListener('click', () => { follow.checked = false; viewport.home() });
   el('plank-locate').addEventListener('click', () => { const state = stateAt(params, time); viewport.centerOn(state.xPlank + params.length / 2, 0) });
-  el('plank-restore').addEventListener('click', () => { params = { ...defaults }; summary = summarize(params); speed.value = '1'; follow.checked = true; syncInputs(); reset(); viewport.reset() });
+  el('plank-restore').addEventListener('click', () => { params = { ...defaults }; summary = summarize(params); speed.value = '1'; follow.checked = true; velocityChart.resetRanges(); syncInputs(); reset(); viewport.reset() });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
   document.addEventListener('visibilitychange', onVisibility);
   syncInputs(); render();

@@ -482,6 +482,87 @@ test('negative velocity and a fractional edge time fit the chart on phones and p
   await capture(page, 'plank-velocity-default-phone');
 });
 
+test('time and velocity ranges independently zoom the real curves without changing playback or physics', async ({ page }) => {
+  await freeze(page);
+  await page.locator('#plank-event-equal').click();
+  const originalState = await state(page), original = await chartLine(page, 'block');
+  await page.getByLabel('时间最大值', { exact: true }).fill('2');
+  await page.getByRole('button', { name: '应用范围', exact: true }).click();
+  const timeZoom = await chartLine(page, 'block');
+  expect(timeZoom[0].y).toBe(original[0].y);
+  expect(timeZoom[1].x).toBeCloseTo(64 + (225 / 346) / 2 * 556, 8);
+  expect(await state(page)).toEqual(originalState);
+  await page.getByLabel('速度最小值', { exact: true }).fill('-1');
+  await page.getByLabel('速度最大值', { exact: true }).fill('5');
+  await page.getByRole('button', { name: '应用范围', exact: true }).click();
+  const velocityZoom = await chartLine(page, 'block');
+  expect(velocityZoom[0].x).toBe(timeZoom[0].x);
+  expect(velocityZoom[0].y).toBeCloseTo(242 - (3 + 1) / 6 * 202, 8);
+  expect(velocityZoom[1].y).toBeCloseTo(242 - (originalState.vBlock + 1) / 6 * 202, 8);
+  expect(await state(page)).toEqual(originalState);
+  await capture(page, 'plank-velocity-custom-range');
+  await page.locator('#plank-play').click(); await page.clock.runFor(300);
+  const playing = await state(page);
+  await page.getByLabel('时间最小值', { exact: true }).fill('0.5');
+  await page.getByRole('button', { name: '应用范围', exact: true }).click();
+  expect(await state(page)).toEqual(playing);
+  await expect(page.locator('#plank-play')).toHaveText('暂停');
+  await page.clock.runFor(300); expect((await state(page)).time).toBeGreaterThan(playing.time);
+  await page.locator('#plank-play').click();
+  const paused = await state(page);
+  await page.getByRole('button', { name: '自动范围', exact: true }).click();
+  expect(await chartLine(page, 'block')).toEqual(original);
+  expect(await state(page)).toEqual(paused);
+  await expect(page.getByLabel('时间最小值', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('时间最大值', { exact: true })).toHaveValue('20');
+});
+
+test('invalid chart ranges leave the last valid curves intact and show a correctable message', async ({ page }) => {
+  const original = await chartLine(page, 'block'), initial = await state(page);
+  const apply = page.getByRole('button', { name: '应用范围', exact: true });
+  const error = page.locator('#plank-chart-range-error');
+  await page.getByLabel('时间最大值', { exact: true }).fill('0'); await apply.click();
+  await expect(error).toContainText('最大值都必须大于最小值');
+  expect(await chartLine(page, 'block')).toEqual(original);
+  await page.getByLabel('时间最大值', { exact: true }).fill('2');
+  await page.getByLabel('速度最小值', { exact: true }).fill('50'); await apply.click();
+  await expect(error).toBeVisible(); expect(await chartLine(page, 'block')).toEqual(original);
+  await page.getByLabel('速度最小值', { exact: true }).fill(''); await apply.click();
+  await expect(error).toContainText('请填写有效范围');
+  await page.getByLabel('速度最小值', { exact: true }).fill('-2'); await apply.click();
+  await expect(error).toBeHidden();
+  expect(await chartLine(page, 'block')).not.toEqual(original);
+  expect(await state(page)).toEqual(initial);
+  await page.getByLabel('时间最小值', { exact: true }).fill('0.0001');
+  await page.getByLabel('时间最大值', { exact: true }).fill('0.0002'); await apply.click();
+  await expect(page.locator('#plank-chart-axes')).toContainText('0.0001');
+  await expect(page.locator('#plank-chart-axes')).toContainText('0.0002');
+  const numbers = (await chartLine(page, 'block')).flatMap(point => [point.x, point.y]);
+  expect(numbers.every(Number.isFinite)).toBe(true);
+});
+
+test('manual axes persist through scrubbing, reset and parameter edits, and restore defaults works on phones', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('时间最小值', { exact: true }).fill('0.2');
+  await page.getByLabel('时间最大值', { exact: true }).fill('2');
+  await page.getByLabel('速度最小值', { exact: true }).fill('-2');
+  await page.getByLabel('速度最大值', { exact: true }).fill('4');
+  await page.getByRole('button', { name: '应用范围', exact: true }).tap();
+  await page.locator('#plank-progress').focus(); await page.locator('#plank-progress').press('End');
+  await page.locator('#plank-reset').click();
+  await edit(page, '板与地面摩擦因数', '0.2');
+  await expect(page.getByLabel('时间最小值', { exact: true })).toHaveValue('0.2');
+  await expect(page.getByLabel('时间最大值', { exact: true })).toHaveValue('2');
+  await expect(page.getByLabel('速度最小值', { exact: true })).toHaveValue('-2');
+  await expect(page.getByLabel('速度最大值', { exact: true })).toHaveValue('4');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await capture(page, 'plank-velocity-custom-range-phone');
+  await page.locator('#plank-restore').click();
+  await expect(page.getByLabel('时间最小值', { exact: true })).toHaveValue('0');
+  await expect(page.getByLabel('时间最大值', { exact: true })).toHaveValue('20');
+  await expect(page.locator('#plank-chart-range-mode')).toHaveText('自动范围');
+});
+
 test('Pages subdirectory caches the new model for offline reopening and interaction', async ({ page, context }) => {
   const url = 'http://127.0.0.1:4174/physics-lab/#/experiment/plank-block';
   await page.goto(url);
@@ -497,6 +578,10 @@ test('Pages subdirectory caches the new model for offline reopening and interact
   await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0.2');
   await expect(page.locator('#plank-velocity-chart')).toBeVisible();
   await expect(page.locator('#plank-chart-block-value')).toHaveText('-3.00 m/s');
+  await page.getByLabel('时间最大值', { exact: true }).fill('2');
+  await page.getByRole('button', { name: '应用范围', exact: true }).click();
+  await expect(page.getByLabel('时间最大值', { exact: true })).toHaveValue('2');
+  await expect(page.locator('#plank-chart-range-mode')).toContainText('手动范围');
   expect((await state(page)).time).toBe(0);
   await page.locator('#plank-play').tap();
   await page.waitForTimeout(150);
