@@ -32,6 +32,13 @@ async function camera(page: Page) {
   });
 }
 
+async function chartLine(page: Page, body: 'block' | 'plank') {
+  return page.locator(`#plank-chart-${body}-line`).evaluate(path => {
+    const numbers = path.getAttribute('d')!.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi)!.map(Number);
+    return Array.from({ length: numbers.length / 2 }, (_, i) => ({ x: numbers[i * 2], y: numbers[i * 2 + 1] }));
+  });
+}
+
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   problems.set(page, errors);
@@ -401,6 +408,80 @@ test('ground friction brings common motion to rest and default restoration recov
   await capture(page, 'plank-smaller-block');
 });
 
+test('velocity chart uses distinct curves with the analytic catch-up corner and follows playback and seeking', async ({ page }) => {
+  await freeze(page);
+  const chart = page.locator('#plank-velocity-chart');
+  await expect(chart).toBeVisible();
+  const block = await chartLine(page, 'block'), plank = await chartLine(page, 'plank');
+  const colors = await chart.evaluate(svg => ['block', 'plank'].map(body => getComputedStyle(svg.querySelector(`#plank-chart-${body}-line`)!).stroke));
+  expect(colors[0]).not.toBe(colors[1]);
+  expect(await page.locator('#plank-chart-plank-line').getAttribute('stroke-dasharray')).toBeTruthy();
+  const first = plank[0], last = plank.at(-1)!;
+  const scaleX = (last.x - first.x) / 20;
+  const scaleY = (first.y - block[0].y) / 3;
+  const catchTime = 225 / 346, commonSpeed = (3 + 6 * catchTime) / 4;
+  for (const line of [block, plank]) {
+    const corner = line.find(p => Math.abs(p.x - first.x - scaleX * catchTime) < 1e-8)!;
+    expect(corner).toBeDefined();
+    expect(corner.y).toBeCloseTo(first.y - scaleY * commonSpeed, 8);
+    expect(line.at(-1)!.y).toBeCloseTo(first.y - scaleY * (3 + 6 * 20) / 4, 8);
+  }
+  await page.locator('#plank-event-equal').click();
+  expect(Number(await page.locator('#plank-chart-block-point').getAttribute('cx'))).toBeCloseTo(first.x + scaleX * catchTime, 8);
+  expect(Number(await page.locator('#plank-chart-block-point').getAttribute('cy'))).toBeCloseTo(Number(await page.locator('#plank-chart-plank-point').getAttribute('cy')), 8);
+  await capture(page, 'plank-velocity-catch');
+  await page.locator('#plank-play').click(); await page.clock.runFor(400); await page.locator('#plank-play').click();
+  const paused = await state(page);
+  await expect(page.locator('#plank-chart-time')).toHaveText(`t = ${paused.time.toFixed(3)} s`);
+  await expect(page.locator('#plank-chart-block-value')).toHaveText(`${paused.vBlock.toFixed(2)} m/s`);
+  expect(Number(await page.locator('#plank-chart-block-point').getAttribute('cx'))).toBeCloseTo(first.x + scaleX * paused.time, 8);
+  await page.locator('#plank-reset').click();
+  await expect(page.locator('#plank-chart-time')).toHaveText('t = 0.000 s');
+  expect(await chartLine(page, 'block')).toEqual(block);
+  expect(Number(await page.locator('#plank-chart-block-point').getAttribute('cx'))).toBe(first.x);
+});
+
+test('velocity curves include the exact ground-friction stop and remain at zero afterwards', async ({ page }) => {
+  await edit(page, '水平拉力', '0'); await edit(page, '木板长度', '10');
+  await edit(page, '物块初速度', '2'); await edit(page, '木板初速度', '2');
+  await edit(page, '板块间摩擦因数', '0.8'); await edit(page, '板与地面摩擦因数', '0.1');
+  const block = await chartLine(page, 'block'), plank = await chartLine(page, 'plank');
+  expect(plank).toEqual(block);
+  const first = plank[0], last = plank.at(-1)!;
+  const stopX = first.x + (last.x - first.x) / 20 * (2 / 0.98);
+  const corner = plank.find(p => Math.abs(p.x - stopX) < 1e-8)!;
+  expect(corner).toBeDefined(); expect(corner.y).toBeCloseTo(last.y, 8);
+  expect(first.y).toBeLessThan(last.y);
+  await page.locator('#plank-progress').focus(); await page.locator('#plank-progress').press('End');
+  await expect(page.locator('#plank-chart-block-value')).toHaveText('0.00 m/s');
+  await expect(page.locator('#plank-chart-plank-value')).toHaveText('0.00 m/s');
+  expect(Number(await page.locator('#plank-chart-plank-point').getAttribute('cy'))).toBeCloseTo(last.y, 8);
+  await capture(page, 'plank-velocity-ground-stop');
+});
+
+test('negative velocity and a fractional edge time fit the chart on phones and parameter changes rebuild it', async ({ page }) => {
+  await edit(page, '水平拉力', '0'); await edit(page, '板块间摩擦因数', '0');
+  await edit(page, '物块初速度', '-1'); await edit(page, '木板长度', '1');
+  const block = await chartLine(page, 'block'), plank = await chartLine(page, 'plank');
+  expect(block[0].y).toBeGreaterThan(plank[0].y);
+  expect(block.at(-1)!.y).toBe(block[0].y);
+  await expect(page.locator('#plank-chart-axes')).toContainText('-1');
+  await expect(page.locator('#plank-chart-axes')).toContainText('0.5');
+  await page.locator('#plank-event-edge').click();
+  expect((await state(page)).time).toBe(0.5);
+  expect(Number(await page.locator('#plank-chart-block-point').getAttribute('cx'))).toBe(block.at(-1)!.x);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const box = (await page.locator('#plank-velocity-chart').boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0); expect(box.x + box.width).toBeLessThanOrEqual(390);
+  await capture(page, 'plank-velocity-negative-phone');
+  await page.locator('#plank-restore').click();
+  await expect(page.locator('#plank-chart-block-value')).toHaveText('3.00 m/s');
+  await expect(page.locator('#plank-chart-time')).toHaveText('t = 0.000 s');
+  expect(await chartLine(page, 'block')).not.toEqual(block);
+  await capture(page, 'plank-velocity-default-phone');
+});
+
 test('Pages subdirectory caches the new model for offline reopening and interaction', async ({ page, context }) => {
   const url = 'http://127.0.0.1:4174/physics-lab/#/experiment/plank-block';
   await page.goto(url);
@@ -414,6 +495,8 @@ test('Pages subdirectory caches the new model for offline reopening and interact
   await edit(page, '物块初速度', '-3');
   await edit(page, '板与地面摩擦因数', '0.2');
   await expect(page.getByLabel('板与地面摩擦因数数值', { exact: true })).toHaveValue('0.2');
+  await expect(page.locator('#plank-velocity-chart')).toBeVisible();
+  await expect(page.locator('#plank-chart-block-value')).toHaveText('-3.00 m/s');
   expect((await state(page)).time).toBe(0);
   await page.locator('#plank-play').tap();
   await page.waitForTimeout(150);

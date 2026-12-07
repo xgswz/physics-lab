@@ -4,6 +4,7 @@ import {
   GRAVITY, MAX_DURATION, summarize, stateAt, type PlankBlockParameters
 } from './plank-block';
 import { createViewport, viewportTools } from '../viewport';
+import { mountPlankVelocityChart } from './plank-block-chart';
 
 const fields = {
   blockMass: 'plank-block-mass', plankMass: 'plank-plank-mass', friction: 'plank-friction', groundFriction: 'plank-ground-friction',
@@ -44,6 +45,7 @@ export function mountPlankBlock(root: HTMLElement) {
         <div class="plank-events" aria-label="跳到关键时刻"><button id="plank-event-initial" class="quiet-button">初始状态</button><button id="plank-event-equal" class="quiet-button">速度相等</button><button id="plank-event-edge" class="quiet-button">到达板端</button></div>
         <div class="timeline"><label for="plank-progress">实验进度</label><input id="plank-progress" aria-label="实验进度" type="range" min="0" max="1000" step="1" value="0"/><output id="plank-time">0.000 s</output></div>
       </div>
+      <section class="plank-velocity-panel" id="plank-velocity-panel" aria-label="速度—时间图像"></section>
       <div class="plank-readings">
         <p class="plank-sign-note">取向右为正；木板位置指左端位置。</p>
         <table aria-label="物块与木板实时物理量"><thead><tr><th scope="col">物理量</th><th scope="col">物块 m</th><th scope="col">木板 M</th></tr></thead><tbody>
@@ -91,9 +93,11 @@ export function mountPlankBlock(root: HTMLElement) {
     onPan: () => { follow.checked = false }
   });
   const { sx } = viewport;
+  const renderVelocityChart = mountPlankVelocityChart(el<HTMLElement>('plank-velocity-panel'));
 
   function render() {
     const state = stateAt(params, time);
+    renderVelocityChart(summary, state);
     if (follow.checked) viewport.centerOn(state.xPlank + params.length / 2, 0, { notify: false });
     const { scale, gridSize: step } = viewport;
     const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
