@@ -2,6 +2,7 @@ import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
 import { mountConstantForce } from './constant-force-view';
 import { mountPlankBlock } from './plank-block-view';
+import { mountRiverCrossing } from './river-crossing-view';
 
 export interface Experiment {
   id: string;
@@ -74,4 +75,18 @@ export const experiments: Experiment[] = [{
     '速度—时间图像以地面为参考系：蓝色实线表示物块，橙色虚线表示木板。曲线到达板端即结束，竖线和圆点与实验进度同步。可填写横轴时间、纵轴速度的最小值和最大值，再点“应用范围”；播放、重置和调参保留手动范围，“自动范围”或“恢复默认设置”恢复自动显示。范围之外的曲线不显示；共同运动时两条线重合，可通过虚线间隔辨认两者。'
   ],
   mount: mountPlankBlock
+}, {
+  id: 'river-crossing', name: '小船过河', category: '力学',
+  description: '调整船速、水速与船头方向，比较最短时间和最短航程。',
+  preview: 'river-crossing-preview.svg',
+  assumptions: '两岸平行，水流均匀向右 · 船相对水的速率与船头方向恒定 · 小船视为质点 · 到达对岸或观察 600 秒时暂停',
+  instructions: [
+    '可调整河宽、水流速度、船相对水的速度和船头偏角。0° 正对对岸；正角度向上游偏，负角度向下游偏；±90° 沿河岸行驶。改变参数或选择策略会从起点重新实验。',
+    '取下游向右为 x 正方向、过河向上为 y 正方向。船对岸速度等于船对水速度与水对岸速度的矢量和；船头方向通常与实际航向不同。蓝、橙、绿箭头分别表示这三种速度，箭头共用比例，与位置坐标比例独立。',
+    '“最短时间”使船头正对对岸，用时等于河宽除以船相对水的速度；水流影响落点，不影响此时的过河时间。',
+    '航程指相对河岸的轨迹长度。船速大于水速时，“最短航程”使合速度垂直河岸，可抵达正对岸；船速小于水速时，最短航程仍向下游漂移。船速等于非零水速时，航程可趋近河宽，但不存在有限时间能实现的最短航程，因此该按钮不可用。船速为零时不能过河。',
+    '绿色实线是已走过的航迹，灰色虚线是保持当前方向的预计航线。“到达对岸”跳转至到岸时刻；若预计用时超过 600 秒，显示理论结果，动画只观察前 600 秒。不能过河时也只观察 600 秒。',
+    '可暂停、继续、慢放、快放或拖动进度。坐标默认每格 10 m，两轴等比例；放大、缩小、每格距离和拖动只改变视野。“显示整条河”适配当前河宽，“定位小船”把小船移到画面中心。'
+  ],
+  mount: mountRiverCrossing
 }];
