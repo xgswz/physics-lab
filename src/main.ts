@@ -1,4 +1,5 @@
 import './style.css';
+import './notebook.css';
 import { registerSW } from 'virtual:pwa-register';
 import { experiments } from './models';
 import { renderHome } from './home';

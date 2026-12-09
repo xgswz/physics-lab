@@ -6,6 +6,19 @@ async function shot(page: Page, name: string) {
   await mkdir(captures, { recursive: true });
   await page.screenshot({ path: `${captures}/${name}.png`, fullPage: true });
 }
+
+async function notebookBackgroundLoads(page: Page) {
+  return page.evaluate(async () => {
+    const match = getComputedStyle(document.body).backgroundImage.match(/url\(["']?([^"')]+)["']?\)/);
+    if (!match) return false;
+    const image = new Image();
+    return new Promise<boolean>(resolve => {
+      image.onload = () => resolve(image.naturalWidth > 0);
+      image.onerror = () => resolve(false);
+      image.src = match[1];
+    });
+  });
+}
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
@@ -165,6 +178,7 @@ test('offline homepage and model navigation remain usable after closing the page
   await page.reload();
   await context.setOffline(true);
   await page.reload();
+  expect(await notebookBackgroundLoads(page)).toBe(true);
   await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
   await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
   await page.getByRole('button', { name: '开始实验', exact: true }).tap();
