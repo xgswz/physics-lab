@@ -17,9 +17,9 @@ test('homepage lists the seven requested directories in order and keeps each rea
   const nav = page.getByRole('navigation', { name: '章节目录', exact: true });
   await expect(nav.locator('a strong')).toHaveText(categories);
   await expect(nav.getByRole('link')).toHaveCount(7);
-  await expect(nav.getByRole('link', { name: '查看运动学目录' })).toContainText('1 个模型');
+  await expect(nav.getByRole('link', { name: '查看运动学目录' })).toContainText('暂无模型');
   await expect(nav.getByRole('link', { name: '查看牛顿第二定律目录' })).toContainText('2 个模型');
-  await expect(nav.getByRole('link', { name: '查看曲线运动目录' })).toContainText('2 个模型');
+  await expect(nav.getByRole('link', { name: '查看曲线运动目录' })).toContainText('3 个模型');
   await expect(nav.getByRole('link', { name: '查看圆周运动目录' })).toContainText('暂无模型');
   await expect(page.getByRole('heading', { name: '全部实验', exact: true })).toBeVisible();
   await expect(page.locator('.model-card')).toHaveCount(5);
@@ -48,13 +48,13 @@ test('chapter pages, model breadcrumb, reload and browser back/forward form a wo
 });
 
 test('each populated chapter filters correctly and empty directories provide a truthful return path', async ({ page }) => {
-  await page.goto('/#/category/kinematics');
-  await expect(page.locator('.model-card')).toHaveCount(1); await expect(page.getByRole('link', { name: '进入小船过河实验' })).toBeVisible();
-  await page.getByRole('link', { name: '查看曲线运动目录', exact: true }).tap();
-  await expect(page.locator('.model-card')).toHaveCount(2);
+  await page.goto('/#/category/curved-motion');
+  await expect(page.locator('.model-card')).toHaveCount(3);
+  await expect(page.getByRole('link', { name: '进入小船过河实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入平抛运动实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入外力与曲线运动实验' })).toBeVisible();
-  for (const [id, name] of [['mechanics','力学'],['circular-motion','圆周运动'],['celestial-motion','天体运动'],['work-energy-momentum','功、能、动量']]) {
+  await shot(page, 'curved-motion');
+  for (const [id, name] of [['kinematics','运动学'],['mechanics','力学'],['circular-motion','圆周运动'],['celestial-motion','天体运动'],['work-energy-momentum','功、能、动量']]) {
     await page.goto(`/#/category/${id}`);
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '本目录暂未添加模型', exact: true })).toBeVisible();
@@ -70,12 +70,12 @@ test('the model picker groups real experiments by chapter and old model URLs rem
   await page.goto('/#/experiment/projectile');
   await expect(page.locator('#stage')).toBeVisible();
   const groups = await page.locator('#experiment-picker optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')));
-  expect(groups).toEqual(['运动学','牛顿第二定律','曲线运动']);
+  expect(groups).toEqual(['牛顿第二定律','曲线运动']);
   await expect(page.locator('#experiment-picker option')).toHaveCount(5);
   await page.getByLabel('实验模型', { exact: true }).selectOption('river-crossing');
   await expect(page.locator('#river-stage')).toBeVisible();
-  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '运动学', exact: true }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: '运动学' })).toBeVisible();
+  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '曲线运动', exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: '曲线运动' })).toBeVisible();
 });
 
 test('directory navigation remains touch-sized and fits portrait tablets and phones', async ({ page }) => {
@@ -97,8 +97,8 @@ for (const base of ['http://127.0.0.1:4173/', 'http://127.0.0.1:4174/physics-lab
   test(`offline chapter reload, empty chapter and fresh-page model navigation at ${new URL(base).pathname}`, async ({ page, context }) => {
     await page.goto(`${base}#/`); await expect(page.locator('#offline-status')).toHaveText('离线已就绪'); await page.reload();
     await context.setOffline(true);
-    await page.getByRole('link', { name: '查看运动学目录', exact: true }).tap(); await page.reload();
-    await expect(page.getByRole('heading', { level: 1, name: '运动学' })).toBeVisible();
+    await page.getByRole('link', { name: '查看曲线运动目录', exact: true }).tap(); await page.reload();
+    await expect(page.getByRole('heading', { level: 1, name: '曲线运动' })).toBeVisible();
     await page.getByRole('link', { name: '进入小船过河实验' }).tap(); await page.locator('#river-arrival').tap();
     await expect(page.locator('#river-drift-value')).toHaveText('+30.00 m');
     const fresh = await context.newPage(); const errors: string[] = [];

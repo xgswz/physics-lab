@@ -87,7 +87,7 @@ export const experiments: Experiment[] = [{
   ],
   mount: mountPlankBlock
 }, {
-  id: 'river-crossing', name: '小船过河', category: '运动学',
+  id: 'river-crossing', name: '小船过河', category: '曲线运动',
   description: '调整船速、水速与船头方向，比较最短时间和最短航程。',
   preview: 'river-crossing-preview.svg',
   assumptions: '两岸平行，水流均匀向右 · 船相对水的速率与船头方向恒定 · 小船视为质点 · 到达对岸或观察 600 秒时暂停',
