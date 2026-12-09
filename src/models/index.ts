@@ -4,10 +4,21 @@ import { mountConstantForce } from './constant-force-view';
 import { mountPlankBlock } from './plank-block-view';
 import { mountRiverCrossing } from './river-crossing-view';
 
+export const experimentCategories = [
+  { id: 'kinematics', name: '运动学', description: '位移、速度、加速度与运动的合成。' },
+  { id: 'mechanics', name: '力学', description: '认识力、力的合成分解与物体的平衡。' },
+  { id: 'newtons-second-law', name: '牛顿第二定律', description: '从受力出发，理解物体的加速度与运动变化。' },
+  { id: 'curved-motion', name: '曲线运动', description: '观察运动方向变化，理解速度分解与运动轨迹。' },
+  { id: 'circular-motion', name: '圆周运动', description: '向心力、角速度与圆周运动的临界条件。' },
+  { id: 'celestial-motion', name: '天体运动', description: '万有引力、卫星轨道与天体的运行规律。' },
+  { id: 'work-energy-momentum', name: '功、能、动量', description: '通过功、能量转化和动量守恒理解运动。' },
+] as const;
+export type ExperimentCategory = typeof experimentCategories[number];
+
 export interface Experiment {
   id: string;
   name: string;
-  category: string;
+  category: ExperimentCategory['name'];
   description: string;
   preview?: string;
   assumptions?: string;
@@ -17,7 +28,7 @@ export interface Experiment {
 
 // New experiments provide their own view and physics; the shell/offline system stays shared.
 export const experiments: Experiment[] = [{
-  id: 'projectile', name: '平抛运动', category: '力学',
+  id: 'projectile', name: '平抛运动', category: '曲线运动',
   description: '改变初速度与高度，观察运动如何变化。',
   preview: 'projectile-preview.svg',
   instructions: [
@@ -30,7 +41,7 @@ export const experiments: Experiment[] = [{
   ],
   mount: mountProjectile
 }, {
-  id: 'spring-drop', name: '小球落在弹簧上', category: '力学',
+  id: 'spring-drop', name: '小球落在弹簧上', category: '牛顿第二定律',
   description: '调节质量、高度与劲度系数，观察受力、速度和加速度。',
   preview: 'spring-drop-preview.svg',
   assumptions: '理想弹簧足够长，不发生压并 · 忽略弹簧质量与空气阻力 · g = 9.8 m/s² · 演示至首次最大压缩',
@@ -44,7 +55,7 @@ export const experiments: Experiment[] = [{
   ],
   mount: mountSpringDrop
 }, {
-  id: 'constant-force', name: '外力与曲线运动', category: '力学',
+  id: 'constant-force', name: '外力与曲线运动', category: '曲线运动',
   description: '实时改变外力大小与方向，观察小球速度和运动轨迹。',
   preview: 'constant-force-preview.svg',
   assumptions: '小球质量固定为 1 kg · 初速度水平向右 · 仅受设定外力，不另加重力与阻力 · 每次观察 20 秒',
@@ -60,7 +71,7 @@ export const experiments: Experiment[] = [{
   ],
   mount: mountConstantForce
 }, {
-  id: 'plank-block', name: '板块运动', category: '力学',
+  id: 'plank-block', name: '板块运动', category: '牛顿第二定律',
   description: '设置两者初速度与拉力，观察摩擦、共同运动和相对滑动。',
   preview: 'plank-block-preview.svg',
   assumptions: '两处摩擦因数独立可调 · 物块视为质点，初始位于木板中点 · 最大静摩擦力等于滑动摩擦力 · g = 9.8 m/s² · 到达板端或观察 20 秒时暂停',
@@ -76,7 +87,7 @@ export const experiments: Experiment[] = [{
   ],
   mount: mountPlankBlock
 }, {
-  id: 'river-crossing', name: '小船过河', category: '力学',
+  id: 'river-crossing', name: '小船过河', category: '运动学',
   description: '调整船速、水速与船头方向，比较最短时间和最短航程。',
   preview: 'river-crossing-preview.svg',
   assumptions: '两岸平行，水流均匀向右 · 船相对水的速率与船头方向恒定 · 小船视为质点 · 到达对岸或观察 600 秒时暂停',

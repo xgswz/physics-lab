@@ -1,8 +1,8 @@
 import './style.css';
 import './notebook.css';
 import { registerSW } from 'virtual:pwa-register';
-import { experiments } from './models';
-import { renderHome } from './home';
+import { experimentCategories, experiments } from './models';
+import { renderCategory, renderHome } from './home';
 
 document.querySelector<HTMLDivElement>('#app')!.innerHTML = `
   <header class="site-header">
@@ -25,12 +25,23 @@ function renderRoute() {
   const route = location.hash || '#/';
   const directory = document.querySelector<HTMLAnchorElement>('.directory-link')!;
   const instructions = (items: string[]) => { document.querySelector('#model-instructions')!.innerHTML = items.map(text => `<li>${text}</li>`).join(''); };
-  instructions(['在实验目录中选择模型，点击“进入实验”。各模型可调整参数，并支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页。']);
+  instructions(['在实验目录中选择章节，再进入对应模型；也可从首页“全部实验”直接进入模型。各模型可调整参数，并支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页，实验页的章节名称可返回所属目录。']);
   directory.removeAttribute('aria-current');
   if (route === '#/' || route === '#') {
     document.title = '高中物理实验 · 物理实验室';
     directory.setAttribute('aria-current', 'page');
     renderHome(page);
+    return;
+  }
+  if (route.startsWith('#/category/')) {
+    const category = experimentCategories.find(c => route === `#/category/${c.id}`);
+    if (category) {
+      document.title = `${category.name} · 物理实验室`;
+      renderCategory(page, category);
+    } else {
+      document.title = '未找到目录 · 物理实验室';
+      page.innerHTML = '<section class="library-intro"><h1>未找到这个目录</h1><p>请返回实验目录，选择已有章节。</p><a class="model-entry" href="#/">返回实验目录</a></section>';
+    }
     return;
   }
   const model = experiments.find(m => route === `#/experiment/${m.id}`);
@@ -39,9 +50,13 @@ function renderRoute() {
     page.innerHTML = '<section class="library-intro"><h1>未找到这个模型</h1><p>请返回实验目录，选择已上线的模型。</p><a class="model-entry" href="#/">返回实验目录</a></section>';
     return;
   }
-  page.innerHTML = `<nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span aria-hidden="true">/</span><span>${model.category}</span></nav>
+  const category = experimentCategories.find(c => c.name === model.category)!;
+  page.innerHTML = `<nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span aria-hidden="true">/</span><a href="#/category/${category.id}">${model.category}</a></nav>
     <div class="page-heading"><div><h1 id="experiment-title" tabindex="-1">${model.name}</h1><p>${model.description}</p></div>
-      <label class="model-picker">实验模型<select id="experiment-picker" aria-label="实验模型">${experiments.map(m => `<option value="${m.id}" ${m.id === model.id ? 'selected' : ''}>${m.category} · ${m.name}</option>`).join('')}</select></label>
+      <label class="model-picker">实验模型<select id="experiment-picker" aria-label="实验模型">${experimentCategories.map(c => {
+        const models = experiments.filter(m => m.category === c.name);
+        return models.length ? `<optgroup label="${c.name}">${models.map(m => `<option value="${m.id}" ${m.id === model.id ? 'selected' : ''}>${m.name}</option>`).join('')}</optgroup>` : '';
+      }).join('')}</select></label>
     </div><div id="experiment-root"></div>
     <footer>${model.assumptions ?? '理想模型 · 忽略空气阻力 · 重力加速度 g = 9.8 m/s²'}</footer>`;
   instructions(model.instructions ?? ['拖动初速度与高度滑块，或直接输入数值。', '点击“开始实验”，可暂停、慢放或拖动进度观察。', '调整参数后，灰色虚线保留上一组轨迹；两条轨迹共用同一坐标比例。', '开启“运动分解”，观察水平匀速运动与竖直自由落体。']);
