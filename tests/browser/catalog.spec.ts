@@ -22,8 +22,9 @@ test('homepage lists the seven requested directories in order and keeps each rea
   await expect(nav.getByRole('link', { name: '查看曲线运动目录' })).toContainText('3 个模型');
   await expect(nav.getByRole('link', { name: '查看圆周运动目录' })).toContainText('暂无模型');
   await expect(page.getByRole('heading', { name: '全部实验', exact: true })).toBeVisible();
-  await expect(page.locator('.model-card')).toHaveCount(5);
-  for (const name of ['平抛运动','小球落在弹簧上','外力与曲线运动','板块运动','小船过河']) await expect(page.getByRole('link', { name: `进入${name}实验`, exact: true })).toHaveCount(1);
+  await expect(nav.getByRole('link', { name: '查看功、能、动量目录' })).toContainText('1 个模型');
+  await expect(page.locator('.model-card')).toHaveCount(6);
+  for (const name of ['平抛运动','小球落在弹簧上','外力与曲线运动','板块运动','小船过河','小球与圆弧滑车']) await expect(page.getByRole('link', { name: `进入${name}实验`, exact: true })).toHaveCount(1);
   await shot(page, 'home');
 });
 
@@ -54,7 +55,10 @@ test('each populated chapter filters correctly and empty directories provide a t
   await expect(page.getByRole('link', { name: '进入平抛运动实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入外力与曲线运动实验' })).toBeVisible();
   await shot(page, 'curved-motion');
-  for (const [id, name] of [['kinematics','运动学'],['mechanics','力学'],['circular-motion','圆周运动'],['celestial-motion','天体运动'],['work-energy-momentum','功、能、动量']]) {
+  await page.getByRole('link', { name: '查看功、能、动量目录', exact: true }).tap();
+  await expect(page.locator('.model-card')).toHaveCount(1);
+  await expect(page.getByRole('link', { name: '进入小球与圆弧滑车实验' })).toBeVisible();
+  for (const [id, name] of [['kinematics','运动学'],['mechanics','力学'],['circular-motion','圆周运动'],['celestial-motion','天体运动']]) {
     await page.goto(`/#/category/${id}`);
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '本目录暂未添加模型', exact: true })).toBeVisible();
@@ -70,8 +74,8 @@ test('the model picker groups real experiments by chapter and old model URLs rem
   await page.goto('/#/experiment/projectile');
   await expect(page.locator('#stage')).toBeVisible();
   const groups = await page.locator('#experiment-picker optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')));
-  expect(groups).toEqual(['牛顿第二定律','曲线运动']);
-  await expect(page.locator('#experiment-picker option')).toHaveCount(5);
+  expect(groups).toEqual(['牛顿第二定律','曲线运动','功、能、动量']);
+  await expect(page.locator('#experiment-picker option')).toHaveCount(6);
   await page.getByLabel('实验模型', { exact: true }).selectOption('river-crossing');
   await expect(page.locator('#river-stage')).toBeVisible();
   await page.locator('.experiment-breadcrumb').getByRole('link', { name: '曲线运动', exact: true }).tap();

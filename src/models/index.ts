@@ -3,6 +3,7 @@ import { mountSpringDrop } from './spring-drop-view';
 import { mountConstantForce } from './constant-force-view';
 import { mountPlankBlock } from './plank-block-view';
 import { mountRiverCrossing } from './river-crossing-view';
+import { mountArcCart } from './arc-cart-view';
 
 export const experimentCategories = [
   { id: 'kinematics', name: '运动学', description: '位移、速度、加速度与运动的合成。' },
@@ -100,4 +101,20 @@ export const experiments: Experiment[] = [{
     '可暂停、继续、慢放、快放或拖动进度。坐标默认每格 10 m，两轴等比例；放大、缩小、每格距离和拖动只改变视野。“显示整条河”适配当前河宽，“定位小船”把小船移到画面中心。'
   ],
   mount: mountRiverCrossing
+}, {
+  id: 'arc-cart', name: '小球与圆弧滑车', category: '功、能、动量',
+  description: '切换冲入、顶端释放与粗糙轨道，观察动量、能量和相对运动。',
+  preview: 'arc-cart-preview.svg',
+  assumptions: '地面光滑、圆弧光滑 · 小球视为质点，不计滚动与转动 · 水平段摩擦可调 · 演示至首次离轨或相对滑动停止',
+  instructions: [
+    '按截图建立水平段连接四分之一圆弧的滑车。可调小球质量、小车质量、入射初速度、圆弧半径、水平段长度和水平段摩擦因数；重力加速度可选 10 或 9.8 m/s²。',
+    '“原题光滑参数”“顶端释放参数”“返回后自由落体”分别载入三个场景。原题预设 m = 2 kg、M = 4 kg、v₀ = 6 m/s、L = 2 m、R = 1.2 m、g = 10 m/s²；自由落体预设 μ = 0.225。',
+    '从左端冲入时小车初始静止；从顶端释放时两者初始均静止，入射初速度不参与计算。圆弧始终光滑，只有水平段可能有摩擦；μ = 0 即光滑。',
+    '向右为正，速度与位移均相对地面。小球和小车的水平动量之和守恒；竖直方向不满足系统动量守恒。粗糙时机械能转化为热量，Q 等于 μmg 乘水平段的相对滑动路程。',
+    '“调到恰好到达顶端”使用当前质量、初速度和水平段摩擦计算半径；此时最高点小球相对小车静止，两者相对地面仍可能向右运动。速度过大从顶端离轨时，不模拟为原路折返。',
+    '关键时刻按钮可跳到进入圆弧、最高点、返回底端及左端。小球对小车做功是自出发时起的累计值，等于小车动能变化；到最高点和返回左端的值不同。',
+    '模型在首次离轨或相对滑动停止时暂停。左端离轨时，小球相对地面水平速度为零才做自由落体，否则做平抛；离轨后的虚线是短时趋势示意，不计算再接触或落地。相对滑动停止不表示小车相对地面静止。',
+    '可慢放、暂停、继续或拖动进度。默认跟随小车；放大、缩小、每格距离和拖动只改变视野，坐标仍相对地面。拖动或回到起点会暂停跟随。“显示完整装置”适配当前参数；恢复默认设置重置比例。'
+  ],
+  mount: mountArcCart
 }];
