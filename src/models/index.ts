@@ -4,6 +4,7 @@ import { mountConstantForce } from './constant-force-view';
 import { mountPlankBlock } from './plank-block-view';
 import { mountRiverCrossing } from './river-crossing-view';
 import { mountArcCart } from './arc-cart-view';
+import { mountOrbitTransfer } from './orbit-transfer-view';
 
 export const experimentCategories = [
   { id: 'kinematics', name: '运动学', description: '位移、速度、加速度与运动的合成。' },
@@ -117,4 +118,19 @@ export const experiments: Experiment[] = [{
     '可慢放、暂停、继续或拖动进度。默认跟随运动；放大、缩小、每格距离和拖动只改变视野，坐标仍相对地面。拖动、回到起点或定位小车会暂停跟随。“显示完整运动”适配完整过程并暂停跟随；播放与调参不自动缩放。势能以水平段为零点，地面为 y = −H，离地高度另行显示。'
   ],
   mount: mountArcCart
+}, {
+  id: 'orbit-transfer', name: '天体变轨', category: '天体运动',
+  description: '两次点火从低圆轨道进入高圆轨道，比较速度、引力和能量。',
+  preview: 'orbit-transfer-preview.svg',
+  assumptions: '共面圆轨道间的理想霍曼转移 · 点火为瞬时切向加速 · 其余时间仅受中心引力 · 不计大气阻力与其他天体摄动',
+  instructions: [
+    '模型对应截图中的升轨：卫星先沿低圆轨道运行四分之一周，在左侧 P 点加速进入转移椭圆，到右侧 Q 点再次加速，随后沿高圆轨道继续运行一周。中心天体在椭圆焦点，P 为近地点，Q 为远地点。',
+    '可调低圆轨道高度、高圆轨道高度及中心天体质量；高度从表面量起，计算所用半径还需加上固定天体半径 6371 km。质量以地球质量为单位，GM 在 1 地球质量时取 398600 km³/s²；卫星视为质量可忽略的质点。',
+    '两次点火均沿当时速度方向加速。P 点 vₚ > v₁，Q 点 v₃ > vQ；最终高轨圆周速度 v₃ 却小于低轨圆周速度 v₁。上升过程中卫星速率减小、势能增加。四个关键速度共同列出，避免混淆局部加速与不同圆轨道速率。',
+    '点火前后位置和引力加速度不变，速度与机械能发生跳变；无点火时引力始终指向中心，机械能和角动量守恒。动画按开普勒方程计算时间，近地点较快、远地点较慢。',
+    '关闭“在 Q 点进行第二次点火”可观察只点火一次：卫星在 Q 点不会自动进入高圆轨道，而会沿同一椭圆继续返回 P 点。',
+    '可开始、暂停、继续、重置或拖动进度。P/Q 点火前后按钮可精确比较同一位置的速度；手动跳转会暂停，自动播放经过点火后继续。完整变轨观察至高轨运行一周，关闭第二次点火时观察至返回 P 点；结束观察不表示卫星停止。',
+    '时间倍率明确标注现实 1 秒对应的物理时间，只改变播放快慢。放大、缩小、每格距离（单位为千 km）、拖动、回到中心与定位卫星只改变视野。“适配全部轨道”重新适配当前参数；调参不自动缩放。蓝色速度与橙色引力箭头仅表示方向，粗线仅画已运动轨迹。'
+  ],
+  mount: mountOrbitTransfer
 }];
