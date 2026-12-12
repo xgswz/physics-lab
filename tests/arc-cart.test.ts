@@ -1,20 +1,21 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createMotion, defaults, criticalRadius, freeFallFriction, limits } from '../src/models/arc-cart.ts';
+import { createMotion, defaults, criticalRadius, freeFallFriction, limits, type ArcMotion } from '../src/models/arc-cart.ts';
 const close = (a: number, b: number, tolerance = 1e-8) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
+const atEvent = (motion: ArcMotion, id: string) => motion.stateAt(motion.events.find(e => e.id === id)!.time);
 
 test('the screenshot fixture reaches R=1.2 m with shared 2 m/s velocity then returns at -2 and 4 m/s', () => {
   close(criticalRadius(defaults), 1.2);
   const motion = createMotion(defaults), peak = motion.stateAt(motion.events.find(e => e.id === 'turn')!.time);
   close(peak.y, 1.2); close(peak.ballVx, 2); close(peak.cartV, 2); close(peak.vy, 0);
   close(peak.workOnCart, 8); close(peak.normal, 0);
-  const end = motion.stateAt(Infinity);
-  assert.equal(motion.ending, 'left-edge'); close(end.ballVx, -2); close(end.cartV, 4);
+  const end = atEvent(motion, 'left-edge');
+  assert.equal(motion.ending, 'ground'); close(end.ballVx, -2); close(end.cartV, 4);
   close(end.workOnCart, 32); close(end.heat, 0); assert.equal(end.freeFall, false);
 });
 
 test('top release conserves the stationary horizontal center of mass including the arc horizontal span', () => {
-  const motion = createMotion({ ...defaults, start: 'top' }), end = motion.stateAt(Infinity);
+  const motion = createMotion({ ...defaults, start: 'top' }), end = atEvent(motion, 'left-edge');
   close(end.ballVx, -4); close(end.cartV, 2);
   close(end.ballDisplacement, -32 / 15); close(end.cartX, 16 / 15);
   close(2 * end.ballDisplacement + 4 * end.cartX, 0); close(end.workOnCart, 8);
@@ -23,7 +24,7 @@ test('top release conserves the stationary horizontal center of mass including t
 
 test('rough horizontal section can make left-edge departure genuine free fall without losing momentum', () => {
   close(freeFallFriction(defaults)!, 0.225);
-  const motion = createMotion({ ...defaults, friction: 0.225 }), end = motion.stateAt(Infinity);
+  const motion = createMotion({ ...defaults, friction: 0.225 }), end = atEvent(motion, 'left-edge');
   close(end.ballVx, 0); close(end.cartV, 3); close(end.heat, 18); close(end.workOnCart, 18);
   close(end.totalEnergy, 36); close(end.ballMomentum + end.cartMomentum, 12);
   assert.equal(end.freeFall, true); close(end.ballAy, -10); close(end.normal, 0);
@@ -33,14 +34,14 @@ test('rough horizontal section can make left-edge departure genuine free fall wi
 test('gravity selection changes the critical radius and required friction, not smooth return speeds', () => {
   const p = { ...defaults, gravity: 9.8, radius: 24 / 19.6 };
   close(criticalRadius(p), 24 / 19.6); close(freeFallFriction(p)!, 9 / 39.2);
-  const end = createMotion(p).stateAt(Infinity); close(end.ballVx, -2); close(end.cartV, 4);
+  const end = atEvent(createMotion(p), 'left-edge'); close(end.ballVx, -2); close(end.cartV, 4);
 });
 
 test('insufficient height turns early while excessive speed leaves the top instead of a fake reflection', () => {
   const low = createMotion({ ...defaults, initialSpeed: 3 });
   close(low.stateAt(low.events.find(e => e.id === 'turn')!.time).y, 0.3);
-  const high = createMotion({ ...defaults, initialSpeed: 10 }), end = high.stateAt(Infinity);
-  assert.equal(high.ending, 'top-exit'); assert.equal(high.events.some(e => e.id === 'turn'), false);
+  const high = createMotion({ ...defaults, initialSpeed: 10 }), end = atEvent(high, 'top-exit');
+  assert.equal(high.ending, 'ground'); assert.equal(high.events.some(e => e.id === 'turn'), false);
   close(end.y, 1.2); close(end.cartV, 10 / 3); close(end.ballVx, 10 / 3); assert.ok(end.vy > 0);
 });
 
@@ -65,7 +66,8 @@ test('signed momenta, heat and total energy remain correct at parameter corners 
       close(s.ballMomentum + s.cartMomentum, motion.momentum, 1e-7);
       close(s.totalEnergy, motion.initialEnergy, 1e-7);
       close(ballMass * s.ballAx + cartMass * s.cartA, 0, 1e-7);
-      assert.ok(s.heat >= -1e-9 && s.normal >= -1e-9 && s.q >= -1e-9 && s.y >= -1e-9);
+      assert.ok(s.heat >= -1e-9 && s.normal >= -1e-9 && s.y >= -p.floorHeight - 1e-8);
+      if (!s.detached) assert.ok(s.q >= -1e-9 && s.y >= -1e-9);
     }
   }
 });
@@ -105,7 +107,41 @@ test('physical velocities integrate to ground displacements and forces give the 
 test('the free-fall condition rejects impossible mass ratios and all invalid inputs fail clearly', () => {
   assert.equal(freeFallFriction({ ...defaults, ballMass: 5, cartMass: 4 }), null);
   close(freeFallFriction({ ...defaults, ballMass: 4, cartMass: 4 })!, 0);
-  for (const patch of [{ radius: 0 }, { cartMass: -1 }, { gravity: 0 }, { length: NaN }, { friction: -1 }, { initialSpeed: Infinity }]) assert.throws(() => createMotion({ ...defaults, ...patch }), RangeError);
+  for (const patch of [{ radius: 0 }, { cartMass: -1 }, { gravity: 0 }, { length: NaN }, { friction: -1 }, { initialSpeed: Infinity }, { floorHeight: 0 }]) assert.throws(() => createMotion({ ...defaults, ...patch }), RangeError);
   const motion = createMotion(defaults); assert.throws(() => motion.stateAt(NaN), RangeError);
   assert.deepEqual(motion.stateAt(-Infinity), motion.stateAt(0)); assert.deepEqual(motion.stateAt(Infinity), motion.stateAt(motion.duration));
+});
+
+test('left departure continues with analytic projectile motion and uniform cart motion until ground contact', () => {
+  for (const friction of [0, 0.225]) {
+    const motion = createMotion({ ...defaults, friction }), event = motion.events.find(e => e.id === 'left-edge')!;
+    const start = motion.stateAt(event.time), dt = 0.2, s = motion.stateAt(event.time + dt);
+    assert.equal(start.finished, false); assert.equal(s.detached, true); assert.equal(s.finished, false);
+    close(s.ballX, start.ballX + start.ballVx * dt); close(s.y, -0.2); close(s.vy, -2);
+    close(s.cartX, start.cartX + start.cartV * dt); close(s.cartV, start.cartV);
+    close(s.normal, 0); close(s.friction, 0); close(s.cartA, 0); close(s.ballAx, 0); close(s.ballAy, -10);
+    close(s.heat, start.heat); close(s.workOnCart, start.workOnCart); close(s.totalEnergy, 36);
+    const end = motion.stateAt(Infinity); assert.equal(end.landed, true); close(end.y, -0.5);
+    close(end.time - event.time, Math.sqrt(0.1)); close(end.vy, -Math.sqrt(10));
+  }
+});
+
+test('top departure flies upward and returns smoothly to the arc before descending and leaving the left end', () => {
+  const motion = createMotion({ ...defaults, initialSpeed: 10 }), exit = atEvent(motion, 'top-exit');
+  const peak = atEvent(motion, 'flight-peak'), reentry = atEvent(motion, 'reentry');
+  close(peak.time - exit.time, exit.vy / 10); close(peak.y, 1.2 + exit.vy ** 2 / 20); close(peak.vy, 0);
+  close(reentry.time - exit.time, 2 * exit.vy / 10); close(reentry.y, 1.2); close(reentry.vy, -exit.vy);
+  close(reentry.q, 3.2); close(reentry.cartV, exit.cartV); close(reentry.ballX - exit.ballX, exit.ballVx * (reentry.time - exit.time));
+  const after = motion.stateAt(reentry.time + 1e-6); assert.equal(after.phase, 'down'); assert.equal(after.detached, false);
+  close(after.ballVx, reentry.ballVx, 1e-3); close(after.vy, reentry.vy, 1e-3);
+  const left = atEvent(motion, 'left-edge'); close(left.ballVx, -10 / 3); close(left.cartV, 20 / 3);
+  assert.ok(motion.duration > left.time); assert.equal(motion.stateAt(Infinity).landed, true);
+});
+
+test('floor height changes flight duration and landing coordinates without changing any on-track result', () => {
+  const low = createMotion(defaults), high = createMotion({ ...defaults, floorHeight: 2 });
+  const a = atEvent(low, 'left-edge'), b = atEvent(high, 'left-edge');
+  close(a.time, b.time); close(a.ballX, b.ballX); close(a.ballVx, b.ballVx);
+  close(high.duration - b.time, 2 * (low.duration - a.time));
+  close(high.stateAt(Infinity).y, -2);
 });

@@ -1,19 +1,20 @@
 export interface ArcParameters {
   ballMass: number; cartMass: number; initialSpeed: number;
-  radius: number; length: number; friction: number; gravity: number;
+  radius: number; length: number; friction: number; gravity: number; floorHeight: number;
   start: 'left' | 'top';
 }
 export const defaults: ArcParameters = {
   ballMass: 2, cartMass: 4, initialSpeed: 6, radius: 1.2,
-  length: 2, friction: 0, gravity: 10, start: 'left',
+  length: 2, friction: 0, gravity: 10, floorHeight: 0.5, start: 'left',
 };
 export const limits = {
   ballMass: { min: 1, max: 10, step: 0.1 }, cartMass: { min: 1, max: 20, step: 0.1 },
   initialSpeed: { min: 0, max: 15, step: 0.1 }, radius: { min: 0.1, max: 15, step: 0.01 },
   length: { min: 0.2, max: 8, step: 0.1 }, friction: { min: 0, max: 1, step: 0.001 },
+  floorHeight: { min: 0.1, max: 5, step: 0.1 },
 };
-export type Phase = 'outward' | 'up' | 'down' | 'returning';
-export type Ending = 'left-edge' | 'top-exit' | 'together';
+export type Phase = 'outward' | 'up' | 'down' | 'returning' | 'flight';
+export type Ending = 'ground' | 'together';
 interface LocalState { q: number; y: number; rx: number; vy: number; theta: number; omega: number; heat: number; phase: Phase }
 interface Segment { start: number; duration: number; at: (elapsed: number) => LocalState }
 export interface ArcEvent { id: string; label: string; time: number }
@@ -21,7 +22,7 @@ export interface ArcEvent { id: string; label: string; time: number }
 function validate(p: ArcParameters) {
   const { start, ...numbers } = p;
   if (!Object.values(numbers).every(Number.isFinite) || p.ballMass <= 0 || p.cartMass <= 0
-      || p.radius <= 0 || p.length <= 0 || p.gravity <= 0 || p.initialSpeed < 0 || p.friction < 0
+      || p.radius <= 0 || p.length <= 0 || p.gravity <= 0 || p.floorHeight <= 0 || p.initialSpeed < 0 || p.friction < 0
       || !['left', 'top'].includes(start)) throw new RangeError('Invalid ball-cart parameters.');
 }
 
@@ -48,9 +49,22 @@ export function createMotion(input: ArcParameters) {
   const initialEnergy = p.start === 'left' ? m * p.initialSpeed ** 2 / 2 : m * p.gravity * p.radius;
   const segments: Segment[] = [], events: ArcEvent[] = [];
   let duration = 0, ending: Ending = 'together';
+  let landingTime: number | null = null;
   function add(label: string, id: string, span: number, at: Segment['at']) {
     segments.push({ start: duration, duration: span, at }); duration += span;
     events.push({ id, label, time: duration });
+  }
+  function flight(q: number, y: number, rx: number, vy: number, heat: number, span: number, label: string, id: string) {
+    add(label, id, span, elapsed => {
+      const t = Math.max(0, Math.min(span, elapsed));
+      return { q: q + rx * t, y: y + vy * t - p.gravity * t * t / 2, rx, vy: vy - p.gravity * t,
+        theta: 0, omega: 0, heat, phase: 'flight' };
+    });
+  }
+  function leaveLeft(local: LocalState) {
+    const fallTime = Math.sqrt(2 * p.floorHeight / p.gravity);
+    flight(0, 0, local.rx, 0, local.heat, fallTime, '落地瞬间', 'landing');
+    ending = 'ground'; landingTime = duration;
   }
   function horizontal(q: number, u: number, distance: number, heat: number, phase: 'outward' | 'returning') {
     const sign = Math.sign(u), speed = Math.abs(u);
@@ -74,7 +88,7 @@ export function createMotion(input: ArcParameters) {
   }
   function arc(energy: number, heat: number, fromTop: boolean) {
     const potentialTop = m * p.gravity * p.radius;
-    const turns = fromTop || energy <= potentialTop * (1 + 1e-12);
+    const turns = energy <= potentialTop * (1 + 1e-12);
     if (turns && energy > potentialTop) energy = potentialTop;
     const angle = turns ? 2 * Math.asin(Math.sqrt(Math.min(1, energy / (2 * potentialTop)))) : Math.PI / 2;
     const endpoint = Math.PI / 2, count = 2048, step = endpoint / count;
@@ -110,12 +124,19 @@ export function createMotion(input: ArcParameters) {
         theta: g.theta, omega, heat, phase: direction === 1 ? 'up' : 'down' };
     }
     if (!fromTop) add(turns ? '最高点' : '从顶端离轨', turns ? 'turn' : 'top-exit', span, t => state(t, 1));
-    if (turns) {
+    if (turns || fromTop) {
       add('返回圆弧底端', 'return-bottom', span, t => state(t, -1));
       const bottomSpeed = Math.sqrt(2 * energy / reduced);
       const back = horizontal(p.length, -bottomSpeed, p.length, heat, 'returning');
-      ending = back.stopped ? 'together' : 'left-edge';
-    } else ending = 'top-exit';
+      if (back.stopped) ending = 'together';
+      else leaveLeft(back.state);
+    } else {
+      const speed = state(span, 1).vy;
+      const riseTime = speed / p.gravity, peakHeight = p.radius + speed ** 2 / (2 * p.gravity);
+      flight(p.length + p.radius, p.radius, 0, speed, heat, riseTime, '腾空最高点', 'flight-peak');
+      flight(p.length + p.radius, peakHeight, 0, 0, heat, riseTime, '重新进入圆弧', 'reentry');
+      arc(energy, heat, true);
+    }
   }
   if (p.start === 'top') arc(m * p.gravity * p.radius, 0, true);
   else if (p.initialSpeed > 0) {
@@ -136,8 +157,10 @@ export function createMotion(input: ArcParameters) {
     const onArc = local.phase === 'up' || local.phase === 'down';
     const cos = local.theta === Math.PI / 2 ? 0 : Math.cos(local.theta), sin = Math.sin(local.theta);
     let normal = onArc ? m * beta * (p.gravity * cos + p.radius * local.omega ** 2) / (1 - alpha * cos ** 2) : m * p.gravity;
-    let friction = !onArc && Math.abs(local.rx) > 1e-10 ? -Math.sign(local.rx) * p.friction * m * p.gravity : 0;
-    const finished = time === duration, detached = finished && ending !== 'together';
+    const onHorizontal = local.phase === 'outward' || local.phase === 'returning';
+    let friction = onHorizontal && Math.abs(local.rx) > 1e-10 ? -Math.sign(local.rx) * p.friction * m * p.gravity : 0;
+    const finished = time === duration, landed = landingTime !== null && time === landingTime;
+    const detached = local.phase === 'flight' || events.some(e => ['left-edge', 'top-exit'].includes(e.id) && time === e.time);
     if (detached) { normal = 0; friction = 0 }
     const cartA = (normal * sin - friction) / M;
     const ballAx = (-normal * sin + friction) / m, ballAy = normal * cos / m - p.gravity;
@@ -147,9 +170,10 @@ export function createMotion(input: ArcParameters) {
       cartA, ballAx, ballAy, normal, friction, ballK, cartK, potential,
       mechanical: ballK + cartK + potential, totalEnergy: ballK + cartK + potential + local.heat,
       ballMomentum: m * ballVx, cartMomentum: M * cartV, momentum,
-      workOnCart: cartK, finished, detached,
-      freeFall: detached && ending === 'left-edge' && Math.abs(ballVx) <= 1e-8 * Math.max(1, p.initialSpeed) };
+      workOnCart: cartK, finished, detached, landed,
+      freeFall: detached && Math.abs(ballVx) <= 1e-8 * Math.max(1, p.initialSpeed) };
   }
-  return { parameters: p, events, duration, ending, initialEnergy, momentum, stateAt };
+  const flights = segments.filter(s => s.at(0).phase === 'flight').map(s => ({ start: s.start, end: s.start + s.duration }));
+  return { parameters: p, events, duration, ending, landingTime, flights, initialEnergy, momentum, stateAt };
 }
 export type ArcMotion = ReturnType<typeof createMotion>;

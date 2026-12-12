@@ -5,6 +5,7 @@ import { createViewport, viewportTools } from '../viewport';
 const fields = {
   ballMass: ['小球质量 m', 'kg'], cartMass: ['小车质量 M', 'kg'], initialSpeed: ['入射初速度 v₀', 'm/s'],
   radius: ['圆弧半径 R', 'm'], length: ['水平段长度 L', 'm'], friction: ['水平段摩擦因数 μ', ''],
+  floorHeight: ['轨道离地高度 H', 'm'],
 } as const;
 type Field = keyof typeof fields;
 const blue = '#3079b3', orange = '#b77720';
@@ -16,12 +17,12 @@ export function mountArcCart(root: HTMLElement) {
       <div class="playback-buttons arc-top-playback"><button id="arc-play" class="primary-button">开始实验</button><button id="arc-reset" class="secondary-button">重置</button><label class="speed-picker">播放速度<select id="arc-speed" aria-label="播放速度"><option value="0.1">慢放 0.1×</option><option value="0.25" selected>慢放 0.25×</option><option value="0.5">慢放 0.5×</option><option value="1">正常 1×</option><option value="2">快放 2×</option></select></label></div>
       <div class="legend arc-legend"><span class="arc-blue">蓝：小球</span><span class="arc-orange">橙：小车</span><span>速度、位移均相对地面，向右为正</span></div>
       ${viewportTools('arc', { locateLabel: '定位小车', hint: '拖动画面平移；比例由你设定' })}
-      <div class="arc-view-options"><label><input id="arc-follow" type="checkbox" checked>跟随小车</label><label><input id="arc-vectors" type="checkbox" checked>显示速度方向</label><button id="arc-fit" class="quiet-button">显示完整装置</button></div>
+      <div class="arc-view-options"><label><input id="arc-follow" type="checkbox" checked>跟随运动</label><label><input id="arc-vectors" type="checkbox" checked>显示速度方向</label><button id="arc-fit" class="quiet-button">显示完整运动</button></div>
       <svg id="arc-stage" viewBox="0 0 900 440" role="img" aria-label="小球沿水平段和四分之一圆弧运动，小车可在光滑地面上自由运动" aria-describedby="arc-pan-hint">
         <title>小球与圆弧滑车</title><defs><clipPath id="arc-clip"><rect x="64" y="25" width="790" height="355"/></clipPath>
         <marker id="arc-ball-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="${blue}"/></marker>
         <marker id="arc-cart-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="${orange}"/></marker></defs>
-        <g clip-path="url(#arc-clip)"><g id="arc-grid"></g><g id="arc-device"></g><g id="arc-origin"></g><g id="arc-velocity"></g><circle id="arc-ball" r="9" fill="${blue}" stroke="white" stroke-width="2"/></g><g id="arc-axis"></g>
+        <g clip-path="url(#arc-clip)"><g id="arc-grid"></g><path id="arc-flight-trail" fill="none" stroke="${blue}" stroke-width="2.5"/><g id="arc-device"></g><g id="arc-origin"></g><g id="arc-velocity"></g><circle id="arc-ball" r="9" fill="${blue}" stroke="white" stroke-width="2"/></g><g id="arc-axis"></g>
       </svg>
       <p id="arc-view-note" class="arc-note arc-inset">小球视为质点，球形标记不代表实际半径；地面与轮子为示意。</p>
       <div class="playback arc-playback"><div id="arc-events" class="arc-events"></div><div class="timeline"><label for="arc-progress">实验进度</label><input id="arc-progress" type="range" min="0" max="1000" step="1" value="0" aria-label="实验进度"><output id="arc-time">0.00 s</output></div></div>
@@ -31,9 +32,8 @@ export function mountArcCart(root: HTMLElement) {
         <table class="arc-table"><caption>以各自初始位置为位移零点</caption><thead><tr><th scope="col">物理量</th><th scope="col" class="arc-blue">小球</th><th scope="col" class="arc-orange">小车</th></tr></thead><tbody>
           ${[['vx','水平速度 / (m/s)'],['vy','竖直速度 / (m/s)'],['dx','水平位移 / m'],['px','水平动量 / (kg·m/s)'],['kinetic','动能 / J']].map(([id, label]) => `<tr><th scope="row">${label}</th><td id="arc-ball-${id}"></td><td id="arc-cart-${id}"></td></tr>`).join('')}
         </tbody></table>
-        <dl class="arc-details"><div><dt>小球高度</dt><dd id="arc-height"></dd></div><div><dt>重力势能</dt><dd id="arc-potential"></dd></div><div><dt>机械能</dt><dd id="arc-mechanical"></dd></div><div><dt>摩擦生热 Q</dt><dd id="arc-heat"></dd></div></dl>
+        <dl class="arc-details"><div><dt>小球离地高度</dt><dd id="arc-height"></dd></div><div><dt>重力势能</dt><dd id="arc-potential"></dd></div><div><dt>机械能</dt><dd id="arc-mechanical"></dd></div><div><dt>摩擦生热 Q</dt><dd id="arc-heat"></dd></div></dl>
         <p id="arc-equations" class="arc-note"></p><p class="arc-note">只在水平方向动量守恒。Q = μmg × 水平段相对滑动路程；小球对小车做功等于小车动能的变化。</p>
-        <div id="arc-departure" class="arc-departure" hidden><h3>离轨后的运动</h3><svg id="arc-flight" viewBox="0 0 620 160" role="img" aria-label="离轨后相对地面的短时轨迹，不计算再次接触"></svg><p id="arc-flight-note" class="arc-note"></p></div>
       </div>
     </div>
     <aside class="controls-panel arc-controls" aria-label="实验设置"><h2>实验参数</h2>
@@ -54,14 +54,15 @@ export function mountArcCart(root: HTMLElement) {
   const playbackSpeed = el<HTMLSelectElement>('arc-speed');
   const viewport = createViewport(stage, {
     scale: 100, origin: () => ({ x: 459, y: 210 }),
-    home: () => ({ x: (params.length + params.radius) / 2, y: params.radius * 0.45 }),
+    home: () => ({ x: (params.length + params.radius) / 2, y: (params.radius - params.floorHeight) / 2 }),
     controls: el<HTMLElement>('arc-view-controls'), onPan: () => { follow.checked = false }, onChange: render,
   });
   const { sx, sy } = viewport;
 
   function render() {
     const s = motion.stateAt(time), scale = viewport.scale, step = viewport.gridSize;
-    if (follow.checked) viewport.centerOn(s.cartX + (params.length + params.radius) / 2, params.radius * 0.45, { notify: false });
+    if (follow.checked) viewport.centerOn((Math.min(s.cartX, s.ballX) + Math.max(s.cartX + params.length + params.radius, s.ballX)) / 2,
+      (Math.max(params.radius, s.y) - params.floorHeight) / 2, { notify: false });
     const left = 64, right = 854, top = 25, bottom = 380;
     const minX = (left - sx(0)) / scale, maxX = (right - sx(0)) / scale;
     const minY = (sy(0) - bottom) / scale, maxY = (sy(0) - top) / scale;
@@ -78,15 +79,20 @@ export function mountArcCart(root: HTMLElement) {
     el('arc-axis').innerHTML = `<g fill="#63717b" font-size="18">${labels}<text x="64" y="18">y / m</text><text x="854" y="435" text-anchor="end">地面坐标 x / m</text></g>`;
     const x0 = sx(s.cartX), x1 = sx(s.cartX + params.length), x2 = sx(s.cartX + params.length + params.radius), y0 = sy(0), yt = sy(params.radius), r = params.radius * scale;
     const curve = `M${x0} ${y0}H${x1}A${r} ${r} 0 0 0 ${x2} ${yt}`;
-    const boardBottom = y0 + 18, wheelY = y0 + 29, groundY = y0 + 41;
+    const wheelRadius = Math.min(0.12, params.floorHeight / 4) * scale;
+    const groundY = sy(-params.floorHeight), wheelY = groundY - wheelRadius, boardBottom = groundY - 2 * wheelRadius;
     el('arc-device').innerHTML = `<path d="${curve}V${boardBottom}H${x0}Z" fill="#f0f5f3" stroke="#7f928a" stroke-width="2"/>
       <path d="${curve}" fill="none" stroke="#50665d" stroke-width="4"/>
       ${params.friction > 0 ? `<path d="M${x0} ${y0}H${x1}" stroke="${orange}" stroke-width="5" stroke-dasharray="4 5"/>` : ''}
-      <circle cx="${x0 + (x2 - x0) * 0.23}" cy="${wheelY}" r="10" fill="white" stroke="#7f928a" stroke-width="2"/>
-      <circle cx="${x0 + (x2 - x0) * 0.77}" cy="${wheelY}" r="10" fill="white" stroke="#7f928a" stroke-width="2"/>
+      <circle cx="${x0 + (x2 - x0) * 0.23}" cy="${wheelY}" r="${wheelRadius}" fill="white" stroke="#7f928a" stroke-width="2"/>
+      <circle cx="${x0 + (x2 - x0) * 0.77}" cy="${wheelY}" r="${wheelRadius}" fill="white" stroke="#7f928a" stroke-width="2"/>
       <path d="M${left} ${groundY}H${right}" stroke="#9aafa5" stroke-width="2"/>
       <g fill="#536d64" font-size="18"><text x="${(x0 + x1) / 2}" y="${y0 + 67}" text-anchor="middle">水平段 L = ${compact(params.length)} m</text><text x="${x2 + 14}" y="${(y0 + yt) / 2}">R = ${compact(params.radius)} m</text></g>`;
     const bx = sx(s.ballX), by = sy(s.y);
+    el('arc-flight-trail').setAttribute('d', motion.flights.filter(f => time > f.start).map(f => {
+      const end = Math.min(time, f.end);
+      return Array.from({ length: 81 }, (_, i) => { const point = motion.stateAt(f.start + (end - f.start) * i / 80); return `${i ? 'L' : 'M'}${sx(point.ballX)} ${sy(point.y)}` }).join('');
+    }).join(''));
     el('arc-ball').setAttribute('cx', `${bx}`); el('arc-ball').setAttribute('cy', `${by}`);
     el('arc-origin').innerHTML = `<path d="M${sx(0)} ${top}V${bottom}" stroke="#9aaba4" stroke-dasharray="4 5"/><text x="${sx(0) + 7}" y="${top + 18}" fill="#63717b" font-size="18">初始车左端</text>`;
     // Velocity arrows show directions only; position scale is independent.
@@ -96,20 +102,21 @@ export function mountArcCart(root: HTMLElement) {
       return `<path d="M${x} ${y}l${vx / speed * 62} ${-vy / speed * 62}" fill="none" stroke="${color}" stroke-width="3" marker-end="url(#arc-${id}-head)"/>`;
     };
     el('arc-velocity').innerHTML = el<HTMLInputElement>('arc-vectors').checked ? arrow('ball', bx, by - 15, s.ballVx, s.vy) + arrow('cart', (x0 + x2) / 2, boardBottom + 2, s.cartV, 0) : '';
-    const status = running ? '运动中' : s.finished ? motion.ending === 'together' ? '相对滑动已停止' : '已到离轨瞬间' : time > 0 ? '已暂停' : '准备就绪';
+    const status = running ? s.detached ? '离轨后运动中' : '运动中' : s.finished ? motion.ending === 'together' ? '相对滑动已停止' : '已到落地瞬间' : time > 0 ? '已暂停' : '准备就绪';
     el('arc-status').textContent = status;
     play.textContent = running ? '暂停' : s.finished ? '重新实验' : time > 0 ? '继续' : '开始实验';
     play.disabled = motion.duration === 0;
     progress.disabled = motion.duration === 0; progress.value = `${motion.duration ? Math.round(time / motion.duration * 1000) : 0}`;
     el('arc-time').textContent = `${fixed(time)} s`;
-    const phaseText = { outward: '小球沿水平段向右滑动。', up: '小球沿圆弧上升，小车受到向右的作用力。', down: '小球沿圆弧下降，两者继续交换水平动量。', returning: '小球相对小车向左返回，注意它相对地面的速度。' };
+    const phaseText = { outward: '小球沿水平段向右滑动。', up: '小球沿圆弧上升，小车受到向右的作用力。', down: '小球沿圆弧下降，两者继续交换水平动量。', returning: '小球相对小车向左返回，注意它相对地面的速度。', flight: '小球离轨后只受重力，小车保持当前速度匀速运动。' };
     let observation = phaseText[s.phase];
-    if (Math.abs(s.omega) < 1e-7 && s.y > 0 && params.start === 'left') observation = '到达最高点：小球相对小车速度为零，两者水平速度相同；之后小球会沿圆弧返回。';
+    if (s.phase === 'up' && Math.abs(s.omega) < 1e-7 && s.y > 0) observation = '到达最高点：小球相对小车速度为零，两者水平速度相同；之后小球会沿圆弧返回。';
+    if (s.detached) observation = s.freeFall ? '小球水平速度为零，离轨后做自由落体；小车继续匀速运动。'
+      : s.phase === 'up' || s.y > 0 ? '小球从顶端离轨后做抛体运动；落回圆弧顶端时将平滑接回轨道，继续下滑。'
+      : `小球从左端离轨后做平抛运动，水平速度为 ${signed(s.ballVx)} m/s；小车继续匀速运动。`;
     if (s.finished) observation = motion.ending === 'together'
       ? `两者相对滑动停止，共同水平速度 ${signed(s.cartV)} m/s。这里只结束观察，两者可能仍相对地面运动。`
-      : motion.ending === 'top-exit' ? '小球以非零相对速度到达圆弧顶端并离轨，不能再按原轨道折返。本次演示到首次离轨。'
-      : s.freeFall ? '小球已到左端离轨瞬间，水平和竖直速度均为零；离轨后只受重力，做自由落体。'
-      : `小球已到左端离轨瞬间，水平速度为 ${signed(s.ballVx)} m/s；离轨后做平抛运动。本次演示到首次离轨。`;
+      : '小球已到落地瞬间，显示接触地面前的速度。此次观察结束，不包含落地碰撞后的运动。';
     el('arc-observation').textContent = observation;
     el('arc-momentum').textContent = `${fixed(s.ballMomentum + s.cartMomentum)} kg·m/s`;
     el('arc-energy').textContent = `${fixed(s.mechanical)} + ${fixed(s.heat)} = ${fixed(s.totalEnergy)} J`;
@@ -118,23 +125,16 @@ export function mountArcCart(root: HTMLElement) {
       el(`arc-ball-${key}`).textContent = key === 'kinetic' ? fixed(ball) : signed(ball);
       el(`arc-cart-${key}`).textContent = key === 'kinetic' ? fixed(cart) : signed(cart);
     }
-    el('arc-height').textContent = `${fixed(s.y)} m`; el('arc-potential').textContent = `${fixed(s.potential)} J`;
+    el('arc-height').textContent = `${fixed(s.y + params.floorHeight)} m`; el('arc-potential').textContent = `${fixed(s.potential)} J`;
     el('arc-mechanical').textContent = `${fixed(s.mechanical)} J`; el('arc-heat').textContent = `${fixed(s.heat)} J`;
-    el('arc-equations').textContent = `m v球ₓ + M v车 = ${fixed(motion.momentum)} kg·m/s；K球 + K车 + mgh + Q = ${fixed(motion.initialEnergy)} J。`;
+    el('arc-equations').textContent = `m v球ₓ + M v车 = ${fixed(motion.momentum)} kg·m/s；K球 + K车 + mgy + Q = ${fixed(motion.initialEnergy)} J。轨道水平段为 y = 0；地面为 y = −${compact(params.floorHeight)} m，势能以水平段为零点。`;
     const visible = x0 >= left + 12 && x2 <= right - 80 && yt >= top + 25 && groundY <= bottom - 20;
-    el('arc-view-note').textContent = visible ? '小球视为质点，速度箭头仅表示方向；地面与轮子为示意。图面跟随时，坐标仍相对地面。' : '装置超出视野，可缩小、拖动或点“显示完整装置”。这些操作不改变运动状态。';
+    el('arc-view-note').textContent = visible && bx >= left && bx <= right && by >= top && by <= bottom
+      ? '蓝色实线为已发生的离轨轨迹；速度箭头仅表示方向。跟随运动时，坐标仍相对地面。'
+      : '小球或装置超出视野，可缩小、拖动或点“显示完整运动”。这些操作不改变运动状态。';
     for (const key of ['time', 'q', 'y', 'cartX', 'ballX', 'ballDisplacement', 'cartV', 'ballVx', 'vy', 'heat', 'totalEnergy', 'workOnCart'] as const) stage.dataset[key] = `${s[key]}`;
     stage.dataset.running = `${running}`; stage.dataset.ending = motion.ending; stage.dataset.freeFall = `${s.freeFall}`;
-    el('arc-departure').hidden = !s.detached;
-    if (s.detached) {
-      const points = Array.from({ length: 31 }, (_, i) => {
-        const dt = i / 100; return { x: (s.freeFall ? 0 : s.ballVx) * dt, y: s.vy * dt - params.gravity * dt ** 2 / 2 };
-      });
-      const high = Math.max(...points.map(p => p.y)), low = Math.min(...points.map(p => p.y));
-      const span = Math.max(0.5, high - low, ...points.map(p => Math.abs(p.x) / 2.3)), k = 110 / span;
-      el('arc-flight').innerHTML = `<path d="${points.map((p, i) => `${i ? 'L' : 'M'}${310 + p.x * k} ${15 + (high - p.y) * k}`).join('')}" fill="none" stroke="${blue}" stroke-width="3" stroke-dasharray="5 5"/><circle cx="310" cy="${15 + high * k}" r="5" fill="${blue}"/><text x="18" y="150" font-size="18" fill="#63717b">离轨后 0.30 s 的轨迹示意，两轴等比例</text>`;
-      el('arc-flight-note').textContent = `离轨初速度：vₓ = ${signed(s.ballVx)} m/s，vᵧ = ${signed(s.vy)} m/s。虚线仅说明离轨后的运动趋势，不计算再次接触或落地；主图进度停止在离轨瞬间。`;
-    }
+    stage.dataset.detached = `${s.detached}`; stage.dataset.landed = `${s.landed}`; stage.dataset.phase = s.phase;
   }
 
   function stop() { running = false; cancelAnimationFrame(frame); lastTimestamp = 0 }
@@ -184,12 +184,15 @@ export function mountArcCart(root: HTMLElement) {
     if (found) { stop(); time = found.time; render() }
   });
   function fit() {
-    viewport.setGridSize(Math.ceil(Math.max((params.length + params.radius) / 12, (params.radius + 1) / 5) * 10) / 10);
-    const s = motion.stateAt(time); viewport.centerOn(s.cartX + (params.length + params.radius) / 2, params.radius * 0.45);
+    const samples = Array.from({ length: 161 }, (_, i) => motion.stateAt(motion.duration * i / 160));
+    const minX = Math.min(...samples.map(s => Math.min(s.cartX, s.ballX))), maxX = Math.max(...samples.map(s => Math.max(s.cartX + params.length + params.radius, s.ballX)));
+    const high = Math.max(params.radius, ...samples.map(s => s.y));
+    viewport.setGridSize(Math.ceil(Math.max((maxX - minX + 1) / 12, (high + params.floorHeight + 0.6) / 5) * 10) / 10);
+    follow.checked = false; viewport.centerOn((minX + maxX) / 2, (high - params.floorHeight) / 2);
   }
   el('arc-fit').addEventListener('click', fit);
   el('arc-home').addEventListener('click', () => { follow.checked = false; viewport.home() });
-  el('arc-locate').addEventListener('click', () => { const s = motion.stateAt(time); viewport.centerOn(s.cartX + (params.length + params.radius) / 2, params.radius * 0.45) });
+  el('arc-locate').addEventListener('click', () => { follow.checked = false; const s = motion.stateAt(time); viewport.centerOn(s.cartX + (params.length + params.radius) / 2, (params.radius - params.floorHeight) / 2) });
   follow.addEventListener('change', render); el('arc-vectors').addEventListener('change', render);
   el('arc-restore').addEventListener('click', () => { params = { ...defaults }; follow.checked = true; playbackSpeed.value = '0.25'; el<HTMLInputElement>('arc-vectors').checked = true; rebuild(); viewport.reset() });
   function onVisibility() { if (document.hidden && running) { stop(); render() } }
