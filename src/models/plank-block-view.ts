@@ -20,7 +20,7 @@ export function mountPlankBlock(root: HTMLElement) {
       <div class="legend plank-legend"><span><i class="line velocity-line"></i>速度</span><span><i class="line external-line"></i>外加拉力</span><span><i class="line plank-friction-line"></i>摩擦力</span><label class="plank-follow-control"><input id="plank-follow" type="checkbox" checked/>跟随木板</label></div>
       ${viewportTools('plank', { locateLabel: '定位木板', hint: '左右拖动画面可暂停跟随' })}
       <svg id="plank-stage" viewBox="0 0 900 430" role="img" aria-describedby="plank-pan-hint" aria-label="物块与木板在水平地面上的运动，两处摩擦因数均可调，向右为正，横坐标单位为米；可左右拖动或用方向键平移视野">
-        <title>板块运动</title><desc>物块从木板中点出发，比较两者的速度、加速度和摩擦力。物块视为质点，画出的方块只用于识别。</desc>
+        <title>板块运动</title><desc>物块从指定位置出发，比较两者的速度、加速度和摩擦力。物块视为质点，画出的方块只用于识别。</desc>
         <defs>
           <clipPath id="plank-clip"><rect x="55" y="36" width="790" height="356"/></clipPath>
           <marker id="plank-velocity-head" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse"><path d="M0 0L8 4L0 8Z" fill="#3079b3"/></marker>
@@ -62,6 +62,16 @@ export function mountPlankBlock(root: HTMLElement) {
       <label class="plank-target-label" for="plank-target">拉力作用对象<select id="plank-target" aria-label="拉力作用对象"><option value="plank">拉木板</option><option value="block">拉物块</option></select></label>
       <p class="plank-direction-note">拉力作用时恒定向右；初速度可正可负。</p>
       <div class="plank-parameter-grid">
+        <div class="parameter plank-position">
+          <label for="plank-position">物块初始位置（距左端）</label>
+          <div class="parameter-value"><input type="number" id="plank-position-number" aria-label="物块初始位置数值" min="0" step="0.01" inputmode="decimal"><span id="plank-position-unit"></span></div>
+          <input type="range" id="plank-position" aria-label="物块初始位置" min="0" step="0.01">
+          <div class="plank-position-presets">
+            <button class="quiet-button" id="plank-left">左端</button>
+            <button class="quiet-button" id="plank-middle">中点</button>
+            <button class="quiet-button" id="plank-right">右端</button>
+          </div>
+        </div>
         ${parameter('blockMass', '物块质量', 'kg')}${parameter('plankMass', '木板质量', 'kg')}
         ${parameter('blockSpeed', '物块初速度', 'm/s')}${parameter('plankSpeed', '木板初速度', 'm/s')}
         ${parameter('friction', '板块间摩擦因数', '')}${parameter('groundFriction', '板与地面摩擦因数', '')}
@@ -77,7 +87,7 @@ export function mountPlankBlock(root: HTMLElement) {
       <p id="plank-force-status" class="plank-parameter-note" role="status"></p>
       <p class="plank-parameter-note">初速度：正值向右，负值向左。改变参数后回到初始状态。</p>
       <p id="plank-threshold-note" class="plank-parameter-note"></p>
-      <details class="plank-assumptions"><summary>模型约定</summary><p>水平地面，竖直受力平衡。板块间摩擦因数为 μ₁，板与地面为 μ₂；μ₂ = 0 时地面光滑。两处均取最大静摩擦力等于滑动摩擦力，上限分别为 μ₁mg 和 μ₂(m+M)g，静止时实际静摩擦力按需要取值。忽略物块尺寸，从木板中点出发；到达板端或观察满 ${MAX_DURATION} 秒时暂停，不演示离板后运动。g = ${GRAVITY} m/s²。</p></details>
+      <details class="plank-assumptions"><summary>模型约定</summary><p>水平地面，竖直受力平衡。板块间摩擦因数为 μ₁，板与地面为 μ₂；μ₂ = 0 时地面光滑。两处均取最大静摩擦力等于滑动摩擦力，上限分别为 μ₁mg 和 μ₂(m+M)g，静止时实际静摩擦力按需要取值。忽略物块尺寸，初始位置从木板左端量起；到达板端或观察满 ${MAX_DURATION} 秒时暂停，不演示离板后运动。g = ${GRAVITY} m/s²。</p></details>
       <button id="plank-restore" class="restore-button">恢复默认设置</button>
     </aside>
   </section>`;
@@ -90,6 +100,9 @@ export function mountPlankBlock(root: HTMLElement) {
   const play = el<HTMLButtonElement>('plank-play');
   const speed = el<HTMLSelectElement>('plank-playback-speed');
   const progress = el<HTMLInputElement>('plank-progress');
+  const position = el<HTMLInputElement>('plank-position');
+  const distance = el<HTMLInputElement>('plank-position-number');
+  const startPosition = () => params.initialPosition ?? params.length / 2;
   const follow = el<HTMLInputElement>('plank-follow');
   const equalButton = el<HTMLButtonElement>('plank-event-equal');
   const edgeButton = el<HTMLButtonElement>('plank-event-edge');
@@ -123,7 +136,7 @@ export function mountPlankBlock(root: HTMLElement) {
     el('plank-block').setAttribute('x', `${blockX - 16}`);
     el('plank-block-center').setAttribute('cx', `${blockX}`);
     el('plank-block-label').setAttribute('x', `${blockX}`);
-    el('plank-initial-mark').setAttribute('d', `M${sx(params.length / 2)} 153V235`);
+    el('plank-initial-mark').setAttribute('d', `M${sx(startPosition())} 153V235`);
     const maxForce = Math.max(params.force, params.friction * params.blockMass * GRAVITY,
       params.groundFriction * (params.blockMass + params.plankMass) * GRAVITY, 1);
     const arrows: string[] = [];
@@ -177,6 +190,7 @@ export function mountPlankBlock(root: HTMLElement) {
     if (edge) {
       phase = '到达板端，演示暂停';
       explanation = `物块到达木板${summary.exitSide === 'left' ? '左' : '右'}端。表中保留到达板端瞬间的接触受力，不演示离板后运动。`;
+      if (summary.endTime === 0) explanation = '物块起点在板端，相对木板向外滑，实验在 0 秒暂停。请把起点往板内移，或调整初速度和受力。';
     } else if (state.phase === 'common') {
       phase = state.vBlock === 0 && state.aBlock === 0 ? '相对静止 · 两者静止' : '相对静止 · 共同运动';
       explanation = state.blockFriction === 0 ? '两者速度相等，所需板块间摩擦力为零，保持相对静止。' : '板块间静摩擦力使两者加速度相等，保持相对静止；静摩擦力不一定达到上限。';
@@ -193,13 +207,16 @@ export function mountPlankBlock(root: HTMLElement) {
     if (el('plank-phase').textContent !== phase) el('plank-phase').textContent = phase;
     if (el('plank-explanation').textContent !== explanation) el('plank-explanation').textContent = explanation;
     el('plank-time').textContent = `${fixed(time, 3)} s`;
-    progress.value = `${Math.round(time / summary.endTime * 1000)}`;
+    progress.disabled = play.disabled = summary.endTime === 0;
+    progress.value = summary.endTime === 0 ? '0' : `${Math.round(time / summary.endTime * 1000)}`;
     play.textContent = running ? '暂停' : finished ? '重新实验' : time > 0 ? '继续' : '开始实验';
     const status = running ? '运动中' : finished ? edge ? '到达板端' : '本次观察结束' : time > 0 ? '已暂停' : '准备就绪';
     if (el('plank-run-status').textContent !== status) el('plank-run-status').textContent = status;
     const plankVisible = plankX + plankWidth >= left && plankX <= right;
     const blockVisible = blockX >= left && blockX <= right;
-    el('plank-view-status').textContent = follow.checked
+    el('plank-view-status').textContent = follow.checked && !blockVisible
+      ? '物块在画面外，点击“缩小”可扩大视野。'
+      : follow.checked
       ? '正在跟随木板 · 坐标为地面位置 · 箭头长度仅示意 · 物块视为质点'
       : plankVisible && blockVisible ? '手动视野 · 勾选“跟随木板”可继续跟随 · 箭头长度仅示意'
       : '装置已移出部分视野，可勾选“跟随木板”、缩小或点击“定位木板”。';
@@ -221,6 +238,9 @@ export function mountPlankBlock(root: HTMLElement) {
       el<HTMLInputElement>(fields[key]).value = `${params[key]}`;
       el<HTMLInputElement>(`${fields[key]}-number`).value = `${params[key]}`;
     }
+    position.max = distance.max = String(params.length);
+    position.value = distance.value = String(startPosition());
+    el('plank-position-unit').textContent = `m / 板长 ${params.length} m`;
     el<HTMLSelectElement>('plank-target').value = params.target;
     equalButton.disabled = summary.equalSpeedTime === null;
     equalButton.title = summary.equalSpeedTime === null ? '本次观察内，两者尚未达到相同速度' : `t = ${fixed(summary.equalSpeedTime, 3)} s`;
@@ -239,9 +259,25 @@ export function mountPlankBlock(root: HTMLElement) {
     if (!Number.isFinite(raw)) { syncInputs(); return }
     const { min, max, step } = limits[key];
     const next = +Math.max(min, Math.min(max, Math.round(raw / step) * step)).toFixed(4);
-    if (params[key] !== next) { params[key] = next; summary = summarize(params); reset() }
+    if (params[key] !== next) {
+      params[key] = next;
+      if (key === 'length' && params.initialPosition !== undefined) {
+        params.initialPosition = Math.min(params.initialPosition, next);
+      }
+      summary = summarize(params); reset();
+    }
     syncInputs();
   }
+  function setPosition(value?: number) {
+    if (value !== undefined && !Number.isFinite(value)) { syncInputs(); return }
+    params.initialPosition = value === undefined ? undefined : +Math.max(0, Math.min(params.length, value)).toFixed(2);
+    summary = summarize(params); reset(); syncInputs();
+  }
+  position.addEventListener('input', () => setPosition(position.valueAsNumber));
+  distance.addEventListener('change', () => setPosition(distance.valueAsNumber));
+  el('plank-left').addEventListener('click', () => setPosition(0));
+  el('plank-middle').addEventListener('click', () => setPosition());
+  el('plank-right').addEventListener('click', () => setPosition(params.length));
   for (const key of Object.keys(fields) as NumericParameter[]) {
     const slider = el<HTMLInputElement>(fields[key]);
     const numeric = el<HTMLInputElement>(`${fields[key]}-number`);

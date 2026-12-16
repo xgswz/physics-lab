@@ -57,7 +57,7 @@ export function mountPlankVelocityChart(root: HTMLElement) {
     const step = [1, 2, 5, 10].find(n => n * power >= rawStep)! * power;
     min = Math.floor(min / step) * step;
     max = Math.ceil(max / step) * step;
-    const range = customRange ?? { timeMin: 0, timeMax: summary.endTime, speedMin: min, speedMax: max };
+    const range = customRange ?? { timeMin: 0, timeMax: summary.endTime || 1, speedMin: min, speedMax: max };
     min = range.speedMin; max = range.speedMax;
     for (const key of rangeFields) (el(`plank-chart-${key}`) as HTMLInputElement).value = `${range[key]}`;
     el('plank-chart-range-mode').textContent = customRange ? '手动范围 · 调参时保留' : '自动范围';

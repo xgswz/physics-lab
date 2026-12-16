@@ -8,6 +8,8 @@ export interface PlankBlockParameters {
   forceStart?: number;
   forceEnd?: number;
   length: number;
+  /** Distance from the plank's left end in metres. Omit to keep the midpoint. */
+  initialPosition?: number;
   blockSpeed: number;
   plankSpeed: number;
   target: 'plank' | 'block';
@@ -98,6 +100,9 @@ function validate(p: PlankBlockParameters): void {
       || (p.target !== 'plank' && p.target !== 'block')) {
     throw new RangeError('Masses and length must be positive, friction and force nonnegative, and all parameters finite.');
   }
+  if (p.initialPosition !== undefined && (!Number.isFinite(p.initialPosition) || p.initialPosition < 0 || p.initialPosition > p.length)) {
+    throw new RangeError('Initial position must lie on the plank.');
+  }
   const start = p.forceStart ?? 0, end = p.forceEnd ?? MAX_DURATION;
   if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end > MAX_DURATION || start > end) {
     throw new RangeError('Force times must satisfy 0 <= start <= end <= 20 seconds.');
@@ -119,6 +124,11 @@ function positiveRoots(a: number, b: number, c: number, aRoundoff: number): numb
 }
 
 function firstEdge(position: number, velocity: number, acceleration: number, length: number, duration: number, accelerationRoundoff: number): { time: number; side: 'left' | 'right' } | null {
+  // At an end, inward motion is allowed and sticking is not an arrival.
+  const direction = velocity || acceleration;
+  if (direction === 0) return null;
+  if (position <= 0 && direction < 0) return { time: 0, side: 'left' };
+  if (position >= length && direction > 0) return { time: 0, side: 'right' };
   let result: { time: number; side: 'left' | 'right' } | null = null;
   for (const side of ['left', 'right'] as const) {
     const boundary = side === 'left' ? 0 : length;
@@ -154,7 +164,7 @@ function advance(segment: PlankBlockSegment, duration: number) {
 /**
  * Exact piecewise motion until the point block first reaches either plank edge,
  * or 20 s. +x is right. xPlank is the left edge; the
- * block starts at the midpoint. Maximum static and kinetic friction both equal
+ * block defaults to the midpoint. Maximum static and kinetic friction both equal
  * mu*m*g. Sliding friction opposes relative velocity, not ground velocity.
  * Zero ground friction uses the smooth-floor solution; otherwise resolve both contacts.
  */
@@ -174,7 +184,7 @@ export function summarize(p: PlankBlockParameters): PlankBlockSummary {
     ? p.friction * totalMass * GRAVITY
     : p.friction * p.blockMass * GRAVITY * totalMass / p.plankMass;
   const segments: PlankBlockSegment[] = [];
-  let current = { xBlock: p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
+  let current = { xBlock: p.initialPosition ?? p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
   let time = 0;
   let equalSpeedTime: number | null = p.blockSpeed === p.plankSpeed ? 0 : null;
 
@@ -256,7 +266,7 @@ function summarizeContacts(p: PlankBlockParameters): PlankBlockSummary {
     ? p.friction * total * GRAVITY : p.friction * m * GRAVITY * total / M) : null;
   const forceTolerance = 32 * Number.EPSILON * Math.max(1, p.force, contactLimit, groundLimit);
   const segments: PlankBlockSegment[] = [];
-  let current = { xBlock: p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
+  let current = { xBlock: p.initialPosition ?? p.length / 2, xPlank: 0, vBlock: p.blockSpeed, vPlank: p.plankSpeed };
   let time = 0;
   let equalSpeedTime: number | null = p.blockSpeed === p.plankSpeed ? 0 : null;
 

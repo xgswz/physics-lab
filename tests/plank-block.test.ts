@@ -328,3 +328,24 @@ test('invalid physical inputs fail explicitly', () => {
     assert.throws(() => summarize({ ...base, ...invalid }), RangeError);
   }
 });
+test('offset starts use distance to the correct end in the moving frame', () => {
+  const p = { ...base, initialPosition: 1.25, friction: 0, plankSpeed: 1 };
+  close(stateAt(p, 0).relativePosition, 1.25);
+  close(summarize(p).endTime, 1.25);
+  close(summarize({ ...p, blockSpeed: 3 }).endTime, 4.375);
+  close(summarize({ ...p, plankSpeed: 0, blockSpeed: -1, groundFriction: 0.2 }).endTime, 1.25);
+  for (const initialPosition of [-1, 11, NaN]) assert.throws(() => summarize({ ...p, initialPosition }), RangeError);
+});
+
+test('edge starts permit sticking and inward travel, stopping only on outward motion or return', () => {
+  for (const initialPosition of [0, 10]) {
+    const p = { ...base, initialPosition, friction: 0 };
+    const inward = initialPosition === 0 ? 1 : -1;
+    assert.equal(summarize(p).exitTime, null);
+    assert.equal(summarize({ ...p, blockSpeed: -inward }).exitTime, 0);
+    close(summarize({ ...p, blockSpeed: inward }).endTime, 10);
+    const pull = { ...p, force: 2, target: initialPosition === 0 ? 'plank' as const : 'block' as const };
+    close(summarize({ ...pull, blockSpeed: inward }).endTime, 1);
+    close(summarize({ ...pull, timedForce: true, forceStart: 2, forceEnd: 4 }).endTime, 2);
+  }
+});

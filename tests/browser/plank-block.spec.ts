@@ -664,3 +664,28 @@ test('Pages subdirectory caches the new model for offline reopening and interact
   await reopened.close();
   await context.setOffline(false);
 });
+test('custom start, edge presets and length changes update motion and chart', async ({ page }) => {
+  await edit(page, '板块间摩擦因数', '0');
+  await edit(page, '水平拉力', '0');
+  await edit(page, '物块初始位置', '1.25');
+  expect((await state(page)).xBlock).toBe(1.25);
+  await capture(page, 'plank-position');
+  await page.locator('#plank-event-edge').tap();
+  expect((await state(page)).time).toBeCloseTo(2.75 / 3);
+  await page.locator('#plank-right').tap();
+  await expect(page.locator('#plank-play')).toBeDisabled();
+  await expect(page.locator('#plank-chart-block-line')).not.toHaveAttribute('d', /NaN|Infinity/);
+  await page.locator('#plank-left').tap();
+  await expect(page.locator('#plank-play')).toBeEnabled();
+  expect((await state(page)).xBlock).toBe(0);
+  await page.locator('#plank-position').press('ArrowRight');
+  expect((await state(page)).xBlock).toBe(0.01);
+  await edit(page, '物块初始位置', '3.5');
+  await edit(page, '木板长度', '2');
+  await expect(page.locator('#plank-position')).toHaveValue('2');
+  await page.locator('#plank-middle').tap();
+  await edit(page, '木板长度', '5.5');
+  expect((await state(page)).relativePosition).toBe(2.75);
+  await page.locator('#plank-restore').tap();
+  await expect(page.locator('#plank-position-number')).toHaveValue('2');
+});
