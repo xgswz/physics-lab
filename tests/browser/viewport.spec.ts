@@ -369,7 +369,7 @@ test('keyboard panning and switching models clean up the viewport handlers', asy
     await page.getByRole('link', { name: '物理实验室首页', exact: true }).click();
     await page.mouse.move(350, 400);
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   }
 });
 

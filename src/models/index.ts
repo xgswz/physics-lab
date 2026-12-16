@@ -5,8 +5,10 @@ import { mountPlankBlock } from './plank-block-view';
 import { mountRiverCrossing } from './river-crossing-view';
 import { mountArcCart } from './arc-cart-view';
 import { mountOrbitTransfer } from './orbit-transfer-view';
+import { mountLens } from './convex-lens-view';
 
 export const experimentCategories = [
+  { id: 'optics', name: '光学', description: '初中物理 · 观察光的传播、折射与成像。' },
   { id: 'kinematics', name: '运动学', description: '位移、速度、加速度与运动的合成。' },
   { id: 'mechanics', name: '力学', description: '认识力、力的合成分解与物体的平衡。' },
   { id: 'newtons-second-law', name: '牛顿第二定律', description: '从受力出发，理解物体的加速度与运动变化。' },
@@ -134,4 +136,16 @@ export const experiments: Experiment[] = [{
     '时间倍率明确标注现实 1 秒对应的物理时间，只改变播放快慢。放大、缩小、每格距离（单位为千 km）、拖动、回到中心与定位卫星只改变视野。“适配全部轨道”重新适配当前参数；调参不自动缩放。蓝色速度与橙色引力箭头仅表示方向，粗线仅画已运动轨迹。'
   ],
   mount: mountOrbitTransfer
+}, {
+  id: 'convex-lens', name: '凸透镜成像', category: '光学',
+  description: '拖动物体或改变焦距，观察像的位置、大小和正倒。',
+  preview: 'convex-lens-preview.svg',
+  assumptions: '初中物理 · 理想薄透镜 · 近轴光线 · 物体用箭头表示 · 横纵比例不同',
+  instructions: [
+    '拖动绿色箭头，或用滑块和输入框调节物距 u、焦距 f。F 表示焦点，2F 表示二倍焦距处。',
+    '蓝光线平行于主光轴入射，折射后经过右焦点。橙光线经过光心 O，传播方向不变。虚线表示反向延长线。',
+    '点击五种物距，比较成像规律。像距显示像到光心的距离，放大倍数只比较高度，正倒另行标注。',
+    '接近焦点时像可能超出画面，可选择“显示全图”查看。物体位于焦点时，出射光平行，光屏上接不到清晰的像。'
+  ],
+  mount: mountLens
 }];

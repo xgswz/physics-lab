@@ -8,7 +8,7 @@ export default defineConfig({
     includeAssets: ['favicon.svg', 'icon-192.png', 'icon-512.png'],
     manifest: {
       name: '物理实验室', short_name: '物理实验室', lang: 'zh-CN',
-      description: '可交互的高中物理实验，从平抛运动开始。',
+      description: '可交互的初高中物理实验，从平抛运动开始。',
       theme_color: '#147d70', background_color: '#f5f7f8',
       display: 'standalone', start_url: './', scope: './',
       icons: [

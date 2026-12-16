@@ -4,7 +4,7 @@ import { experimentCategories, experiments, type Experiment, type ExperimentCate
 export function renderHome(root: HTMLElement) {
   root.innerHTML = `
     <section class="library-intro" aria-labelledby="library-title">
-      <h1 id="library-title" tabindex="-1">高中物理实验</h1>
+      <h1 id="library-title" tabindex="-1">初高中物理实验</h1>
       <p>按章节选择模型，调整参数，观察变化。</p>
     </section>
     <div class="library-heading"><h2>实验目录</h2><span>${experimentCategories.length} 个目录 · ${experiments.length} 个模型</span></div>

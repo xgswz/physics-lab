@@ -25,10 +25,10 @@ function renderRoute() {
   const route = location.hash || '#/';
   const directory = document.querySelector<HTMLAnchorElement>('.directory-link')!;
   const instructions = (items: string[]) => { document.querySelector('#model-instructions')!.innerHTML = items.map(text => `<li>${text}</li>`).join(''); };
-  instructions(['在实验目录中选择章节，再进入对应模型；也可从首页“全部实验”直接进入模型。各模型可调整参数，并支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页，实验页的章节名称可返回所属目录。']);
+  instructions(['在实验目录中选择章节，再进入对应模型；也可从首页“全部实验”直接进入模型。各模型可调整参数，运动类实验还支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页，实验页的章节名称可返回所属目录。']);
   directory.removeAttribute('aria-current');
   if (route === '#/' || route === '#') {
-    document.title = '高中物理实验 · 物理实验室';
+    document.title = '初高中物理实验 · 物理实验室';
     directory.setAttribute('aria-current', 'page');
     renderHome(page);
     return;

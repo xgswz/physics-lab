@@ -155,7 +155,7 @@ test('GitHub Pages style subdirectory supports assets, manifest, and offline reo
 
 test('website homepage lists real models and links to the working experiment', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   await expect(page.getByRole('heading', { name: '平抛运动', exact: true })).toBeVisible();
   await expect(page.getByAltText('平抛运动示意图')).toBeVisible();
   await shot(page, '14-website-home');
@@ -164,7 +164,7 @@ test('website homepage lists real models and links to the working experiment', a
   await page.getByRole('button', { name: '开始实验', exact: true }).tap();
   await expect(page.locator('#run-status')).toHaveText('运动中');
   await page.getByRole('link', { name: '物理实验室首页' }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('button', { name: '开始实验', exact: true })).toBeVisible();
   await expect(page.locator('#run-status')).toHaveText('准备就绪');
@@ -179,12 +179,12 @@ test('offline homepage and model navigation remain usable after closing the page
   await context.setOffline(true);
   await page.reload();
   expect(await notebookBackgroundLoads(page)).toBe(true);
-  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
   await page.getByRole('button', { name: '开始实验', exact: true }).tap();
   await expect(page.locator('#run-status')).toHaveText('运动中');
   await page.getByRole('link', { name: '物理实验室首页' }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: '高中物理实验' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   await shot(page, '15-home-offline');
   await context.setOffline(false);
 });
