@@ -12,7 +12,7 @@ test.beforeEach(async ({ page }) => {
 test.afterEach(async ({ page }) => { expect(problems.get(page)).toEqual([]) });
 
 test('the momentum directory and screenshot preset expose peak work and full-return work separately', async ({ page }) => {
-  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '功、能、动量', exact: true }).tap();
+  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '动量', exact: true }).tap();
   await expect(page.locator('.model-card')).toHaveCount(1); await page.getByRole('link', { name: '进入小球与圆弧滑车实验' }).tap();
   await page.getByRole('button', { name: '最高点', exact: true }).tap();
   await expect(page.locator('#arc-ball-vx')).toHaveText('+2.00'); await expect(page.locator('#arc-cart-vx')).toHaveText('+2.00');
@@ -138,7 +138,7 @@ for (const base of ['http://127.0.0.1:4173/','http://127.0.0.1:4174/physics-lab/
   test(`new momentum model works on an offline fresh page at ${new URL(base).pathname}`, async ({ page, context }) => {
     await page.goto(`${base}#/`); await expect(page.locator('#offline-status')).toHaveText('离线已就绪'); await page.reload(); await context.setOffline(true);
     const fresh = await context.newPage(), errors: string[] = []; fresh.on('pageerror', e => errors.push(e.message)); fresh.on('console', m => { if (m.type() === 'error') errors.push(m.text()) });
-    await fresh.goto(`${base}#/category/work-energy-momentum`); await fresh.getByRole('link', { name: '进入小球与圆弧滑车实验' }).tap();
+    await fresh.goto(`${base}#/category/momentum`); await fresh.getByRole('link', { name: '进入小球与圆弧滑车实验' }).tap();
     await fresh.locator('#arc-freefall-preset').tap(); await fresh.getByRole('button', { name: '到达左端', exact: true }).tap();
     await expect(fresh.locator('#arc-ball-vx')).toHaveText('0.00');
     await fresh.clock.install(); await fresh.locator('#arc-speed').selectOption('1'); await fresh.locator('#arc-play').tap(); await fresh.clock.runFor(150);

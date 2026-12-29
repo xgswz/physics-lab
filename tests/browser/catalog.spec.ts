@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-const categories = ['光学', '运动学', '受力分析', '牛顿定律', '曲线运动', '圆周运动', '天体运动', '功、能、动量'];
+const categories = ['光学', '运动学', '受力分析', '牛顿定律', '曲线运动', '天体运动', '功能关系', '动量', '波', '电场', '电路'];
 const problems = new WeakMap<Page, string[]>();
 async function shot(page: Page, name: string) {
   await mkdir('screenshots', { recursive: true }); await page.screenshot({ path: `screenshots/catalog-${name}.png`, fullPage: true });
@@ -13,16 +13,18 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }) => { expect(problems.get(page)).toEqual([]) });
 
-test('homepage lists the eight requested directories in order and keeps each real model once', async ({ page }) => {
+test('homepage lists the eleven requested directories in order and keeps each real model once', async ({ page }) => {
   const nav = page.getByRole('navigation', { name: '章节目录', exact: true });
   await expect(nav.locator('a strong')).toHaveText(categories);
-  await expect(nav.getByRole('link')).toHaveCount(8);
+  await expect(nav.locator('a span')).toHaveText([1,12,21,21,3,1,0,1,0,0,0].map(n=>n?n+' 个模型':'暂无模型'));
+  await expect(page.locator('.library-heading').first()).toContainText('11 个目录 · 60 个模型');
+  await expect(nav.getByRole('link')).toHaveCount(11);
   await expect(nav.getByRole('link', { name: '查看运动学目录' })).toContainText('12 个模型');
   await expect(nav.getByRole('link', { name: '查看牛顿定律目录' })).toContainText('21 个模型');
   await expect(nav.getByRole('link', { name: '查看曲线运动目录' })).toContainText('3 个模型');
-  await expect(nav.getByRole('link', { name: '查看圆周运动目录' })).toContainText('暂无模型');
+  await expect(nav.getByRole('link', { name: '查看功能关系目录' })).toContainText('暂无模型');
   await expect(page.getByRole('heading', { name: '全部实验', exact: true })).toBeVisible();
-  await expect(nav.getByRole('link', { name: '查看功、能、动量目录' })).toContainText('1 个模型');
+  await expect(nav.getByRole('link', { name: '查看动量目录' })).toContainText('1 个模型');
   await expect(nav.getByRole('link', { name: '查看天体运动目录' })).toContainText('1 个模型');
   await expect(page.locator('.model-card')).toHaveCount(60);
   for (const name of ['平抛运动','小球落在弹簧上','外力与曲线运动','板块运动','小船过河','小球与圆弧滑车','天体变轨','凸透镜成像']) await expect(page.getByRole('link', { name: `进入${name}实验`, exact: true })).toHaveCount(1);
@@ -56,13 +58,13 @@ test('each populated chapter filters correctly and empty directories provide a t
   await expect(page.getByRole('link', { name: '进入平抛运动实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入外力与曲线运动实验' })).toBeVisible();
   await shot(page, 'curved-motion');
-  await page.getByRole('link', { name: '查看功、能、动量目录', exact: true }).tap();
+  await page.getByRole('link', { name: '查看动量目录', exact: true }).tap();
   await expect(page.locator('.model-card')).toHaveCount(1);
   await expect(page.getByRole('link', { name: '进入小球与圆弧滑车实验' })).toBeVisible();
   await page.getByRole('link', { name: '查看天体运动目录', exact: true }).tap();
   await expect(page.locator('.model-card')).toHaveCount(1);
   await expect(page.getByRole('link', { name: '进入天体变轨实验' })).toBeVisible();
-  for (const [id, name] of [['circular-motion','圆周运动']]) {
+  for (const [id, name] of [['work-energy','功能关系'],['waves','波'],['electric-field','电场'],['circuits','电路']]) {
     await page.goto(`/#/category/${id}`);
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '本目录暂未添加模型', exact: true })).toBeVisible();
@@ -78,8 +80,9 @@ test('the model picker groups real experiments by chapter and old model URLs rem
   await page.goto('/#/experiment/projectile');
   await expect(page.locator('#stage')).toBeVisible();
   const groups = await page.locator('#experiment-picker optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')));
-  expect(groups).toEqual(['光学','运动学','受力分析','牛顿定律','曲线运动','天体运动','功、能、动量']);
+  expect(groups).toEqual(['光学','运动学','受力分析','牛顿定律','曲线运动','天体运动','动量']);
   await expect(page.locator('#experiment-picker option')).toHaveCount(60);
+  await expect(page.locator('#experiment-picker optgroup[label="动量"] option')).toHaveAttribute('value','arc-cart');
   await page.getByLabel('实验模型', { exact: true }).selectOption('river-crossing');
   await expect(page.locator('#river-stage')).toBeVisible();
   await page.locator('.experiment-breadcrumb').getByRole('link', { name: '曲线运动', exact: true }).tap();
@@ -95,8 +98,8 @@ test('directory navigation remains touch-sized and fits portrait tablets and pho
       const box = (await link.boundingBox())!; expect(box.width).toBeGreaterThanOrEqual(44); expect(box.height).toBeGreaterThanOrEqual(44);
     }
     await shot(page, size.name);
-    await page.getByRole('link', { name: '查看功、能、动量目录', exact: true }).tap();
-    await expect(page.getByRole('heading', { level: 1, name: '功、能、动量' })).toBeVisible();
+    await page.getByRole('link', { name: '查看动量目录', exact: true }).tap();
+    await expect(page.getByRole('heading', { level: 1, name: '动量' })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
@@ -111,7 +114,7 @@ for (const base of ['http://127.0.0.1:4173/', 'http://127.0.0.1:4174/physics-lab
     await expect(page.locator('#river-drift-value')).toHaveText('+30.00 m');
     const fresh = await context.newPage(); const errors: string[] = [];
     fresh.on('pageerror', e => errors.push(e.message)); fresh.on('console', m => { if (m.type() === 'error') errors.push(m.text()) });
-    await fresh.goto(`${base}#/category/circular-motion`);
+    await fresh.goto(`${base}#/category/waves`);
     await expect(fresh.getByRole('heading', { name: '本目录暂未添加模型' })).toBeVisible();
     await fresh.getByRole('link', { name: '查看曲线运动目录', exact: true }).tap();
     await fresh.getByRole('link', { name: '进入平抛运动实验' }).tap(); await fresh.locator('#play').tap();
@@ -120,8 +123,8 @@ for (const base of ['http://127.0.0.1:4173/', 'http://127.0.0.1:4174/physics-lab
   });
 }
 
-test('unknown chapter URLs recover to the eight-directory homepage', async ({ page }) => {
+test('unknown chapter URLs recover to the eleven-directory homepage', async ({ page }) => {
   await page.goto('/#/category/missing'); await expect(page.getByRole('heading', { name: '未找到这个目录' })).toBeVisible();
   await page.getByRole('link', { name: '返回实验目录', exact: true }).tap();
-  await expect(page.getByRole('navigation', { name: '章节目录' }).getByRole('link')).toHaveCount(8);
+  await expect(page.getByRole('navigation', { name: '章节目录' }).getByRole('link')).toHaveCount(11);
 });

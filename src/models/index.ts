@@ -15,9 +15,12 @@ export const experimentCategories = [
   { id: 'mechanics', name: '受力分析', description: '认识力、力的合成分解与物体的平衡。' },
   { id: 'newtons-second-law', name: '牛顿定律', description: '从受力出发，理解物体的加速度与运动变化。' },
   { id: 'curved-motion', name: '曲线运动', description: '观察运动方向变化，理解速度分解与运动轨迹。' },
-  { id: 'circular-motion', name: '圆周运动', description: '向心力、角速度与圆周运动的临界条件。' },
   { id: 'celestial-motion', name: '天体运动', description: '万有引力、卫星轨道与天体的运行规律。' },
-  { id: 'work-energy-momentum', name: '功、能、动量', description: '通过功、能量转化和动量守恒理解运动。' },
+  { id: 'work-energy', name: '功能关系', description: '研究力做的功与物体能量变化之间的关系。' },
+  { id: 'momentum', name: '动量', description: '研究冲量、动量变化与系统的动量守恒。' },
+  { id: 'waves', name: '波', description: '观察波的传播，理解波长、频率与波速的关系。' },
+  { id: 'electric-field', name: '电场', description: '认识电场强度、电势与电荷在电场中的运动。' },
+  { id: 'circuits', name: '电路', description: '探索电流、电压、电阻与电路连接方式的关系。' },
 ] as const;
 export type ExperimentCategory = typeof experimentCategories[number];
 
@@ -108,7 +111,7 @@ export const experiments: Experiment[] = [...motionModels,...forceModels, {
   ],
   mount: mountRiverCrossing
 }, {
-  id: 'arc-cart', name: '小球与圆弧滑车', category: '功、能、动量',
+  id: 'arc-cart', name: '小球与圆弧滑车', category: '动量',
   description: '切换冲入、顶端释放与粗糙轨道，观察动量、能量和相对运动。',
   preview: 'arc-cart-preview.svg',
   assumptions: '地面光滑、圆弧光滑 · 小球视为质点，不计滚动与转动 · 水平段摩擦可调 · 离轨后继续，演示至落地或相对滑动停止',
