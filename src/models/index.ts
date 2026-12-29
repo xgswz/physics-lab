@@ -1,3 +1,4 @@
+import { motionModels } from './motion-view';
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
 import { mountConstantForce } from './constant-force-view';
@@ -9,7 +10,7 @@ import { mountLens } from './convex-lens-view';
 
 export const experimentCategories = [
   { id: 'optics', name: '光学', description: '初中物理 · 观察光的传播、折射与成像。' },
-  { id: 'kinematics', name: '运动学', description: '位移、速度、加速度与运动的合成。' },
+  { id: 'kinematics', name: '运动学', description: '从质点与参考系到追及相遇、纸带和光电门测速。' },
   { id: 'mechanics', name: '力学', description: '认识力、力的合成分解与物体的平衡。' },
   { id: 'newtons-second-law', name: '牛顿第二定律', description: '从受力出发，理解物体的加速度与运动变化。' },
   { id: 'curved-motion', name: '曲线运动', description: '观察运动方向变化，理解速度分解与运动轨迹。' },
@@ -31,7 +32,7 @@ export interface Experiment {
 }
 
 // New experiments provide their own view and physics; the shell/offline system stays shared.
-export const experiments: Experiment[] = [{
+export const experiments: Experiment[] = [...motionModels, {
   id: 'projectile', name: '平抛运动', category: '曲线运动',
   description: '改变初速度与高度，观察运动如何变化。',
   preview: 'projectile-preview.svg',
