@@ -12,7 +12,7 @@ test.afterEach(async ({ page }) => { expect(problems.get(page)).toEqual([]) });
 
 test('the astronomy directory, picker and help reach the real two-burn model', async ({ page }) => {
   await page.locator('.experiment-breadcrumb').getByRole('link', { name: '天体运动', exact: true }).tap();
-  await expect(page.locator('.model-card')).toHaveCount(1); await page.getByRole('link', { name: '进入天体变轨实验' }).tap();
+  await expect(page.locator('.model-card')).toHaveCount(3); await page.getByRole('link', { name: '进入天体变轨实验' }).tap();
   await expect(page.getByRole('heading', { name: '天体变轨', exact: true })).toBeVisible();
   await expect(page.locator('#experiment-picker optgroup[label="天体运动"] option[value="orbit-transfer"]')).toHaveCount(1);
   await page.getByRole('button', { name: '使用说明', exact: true }).tap(); await expect(page.getByRole('dialog')).toContainText('焦点');

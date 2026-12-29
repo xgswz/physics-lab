@@ -166,3 +166,5 @@ export const laws:Lesson[]=[
  return [line(400,65,400-265*sin(q),65+265*cos(q),red)+pend(theta)+vec(445,36,90*a,0,'a',blue)+txt(400,383,'橙线为新平衡方向'),{'平衡偏角 (°)':q/rad,'向左偏角 (°)':theta/rad,'周期 (s)':2*PI/w}]
 },6]
 ];
+
+export {ball,blue,green,red,ink,light,line,rect,vec,txt,group,repeat,choice};

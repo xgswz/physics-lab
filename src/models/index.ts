@@ -1,4 +1,4 @@
-import { forceModels } from './forces-view';
+import { forceModels, curveModels } from './forces-view';
 import { motionModels } from './motion-view';
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
@@ -14,8 +14,8 @@ export const experimentCategories = [
   { id: 'kinematics', name: '运动学', description: '从质点与参考系到追及相遇、纸带和光电门测速。' },
   { id: 'mechanics', name: '受力分析', description: '认识力、力的合成分解与物体的平衡。' },
   { id: 'newtons-second-law', name: '牛顿定律', description: '从受力出发，理解物体的加速度与运动变化。' },
-  { id: 'curved-motion', name: '曲线运动', description: '观察运动方向变化，理解速度分解与运动轨迹。' },
-  { id: 'celestial-motion', name: '天体运动', description: '万有引力、卫星轨道与天体的运行规律。' },
+  { id: 'curved-motion', name: '曲线运动', description: '从抛体、关联速度到圆周运动，观察轨迹与受力。' },
+  { id: 'celestial-motion', name: '天体运动', description: '探索万有引力、卫星变轨与卡文迪什扭秤。' },
   { id: 'work-energy', name: '功能关系', description: '研究力做的功与物体能量变化之间的关系。' },
   { id: 'momentum', name: '动量', description: '研究冲量、动量变化与系统的动量守恒。' },
   { id: 'waves', name: '波', description: '观察波的传播，理解波长、频率与波速的关系。' },
@@ -153,4 +153,4 @@ export const experiments: Experiment[] = [...motionModels,...forceModels, {
     '接近焦点时像可能超出画面，可选择“显示全图”查看。物体位于焦点时，出射光平行，光屏上接不到清晰的像。'
   ],
   mount: mountLens
-}];
+}, ...curveModels];
