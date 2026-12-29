@@ -1,3 +1,4 @@
+import { forceModels } from './forces-view';
 import { motionModels } from './motion-view';
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
@@ -11,8 +12,8 @@ import { mountLens } from './convex-lens-view';
 export const experimentCategories = [
   { id: 'optics', name: '光学', description: '初中物理 · 观察光的传播、折射与成像。' },
   { id: 'kinematics', name: '运动学', description: '从质点与参考系到追及相遇、纸带和光电门测速。' },
-  { id: 'mechanics', name: '力学', description: '认识力、力的合成分解与物体的平衡。' },
-  { id: 'newtons-second-law', name: '牛顿第二定律', description: '从受力出发，理解物体的加速度与运动变化。' },
+  { id: 'mechanics', name: '受力分析', description: '认识力、力的合成分解与物体的平衡。' },
+  { id: 'newtons-second-law', name: '牛顿定律', description: '从受力出发，理解物体的加速度与运动变化。' },
   { id: 'curved-motion', name: '曲线运动', description: '观察运动方向变化，理解速度分解与运动轨迹。' },
   { id: 'circular-motion', name: '圆周运动', description: '向心力、角速度与圆周运动的临界条件。' },
   { id: 'celestial-motion', name: '天体运动', description: '万有引力、卫星轨道与天体的运行规律。' },
@@ -32,7 +33,7 @@ export interface Experiment {
 }
 
 // New experiments provide their own view and physics; the shell/offline system stays shared.
-export const experiments: Experiment[] = [...motionModels, {
+export const experiments: Experiment[] = [...motionModels,...forceModels, {
   id: 'projectile', name: '平抛运动', category: '曲线运动',
   description: '改变初速度与高度，观察运动如何变化。',
   preview: 'projectile-preview.svg',
@@ -46,7 +47,7 @@ export const experiments: Experiment[] = [...motionModels, {
   ],
   mount: mountProjectile
 }, {
-  id: 'spring-drop', name: '小球落在弹簧上', category: '牛顿第二定律',
+  id: 'spring-drop', name: '小球落在弹簧上', category: '牛顿定律',
   description: '调节质量、高度与劲度系数，观察受力、速度和加速度。',
   preview: 'spring-drop-preview.svg',
   assumptions: '理想弹簧足够长，不发生压并 · 忽略弹簧质量与空气阻力 · g = 9.8 m/s² · 演示至首次最大压缩',
@@ -76,7 +77,7 @@ export const experiments: Experiment[] = [...motionModels, {
   ],
   mount: mountConstantForce
 }, {
-  id: 'plank-block', name: '板块运动', category: '牛顿第二定律',
+  id: 'plank-block', name: '板块运动', category: '牛顿定律',
   description: '设置两者初速度与拉力，观察摩擦、共同运动和相对滑动。',
   preview: 'plank-block-preview.svg',
   assumptions: '两处摩擦因数独立可调 · 物块视为质点，初始位置可调 · 最大静摩擦力等于滑动摩擦力 · g = 9.8 m/s² · 到达板端或观察 20 秒时暂停',

@@ -1,3 +1,4 @@
+import { forcePreview } from './models/forces-view';
 import './catalog.css';
 import { motionPreview } from './models/motion-view';
 import { experimentCategories, experiments, type Experiment, type ExperimentCategory } from './models';
@@ -21,6 +22,16 @@ export function renderHome(root: HTMLElement) {
 
 export function renderCategory(root: HTMLElement, category: ExperimentCategory) {
   const models = experiments.filter(model => model.category === category.name);
+  if(category.id==='mechanics'||category.id==='newtons-second-law'){
+    const statics=category.id==='mechanics';
+    const groups=statics?['重心、弹力与摩擦','摩擦应用与合力','验证与平衡','支撑与悬挂','整体法与极值','几何与流体','简单机械与摩擦角']:['惯性与加速运动','牛顿第二定律与瞬时受力','等时性与约束','连接体与传送带','多物体与斜面','轻绳与板块','非惯性系与经典实验'];
+    root.innerHTML=`<nav class="experiment-breadcrumb"><a href="#/">实验目录</a><span>/</span>${category.name}</nav>
+      <section class="mo-hero"><div><small>${statics?'FORCES':'NEWTON'}　 /　 ${models.length} 个交互实验</small>
+      <h1 tabindex="-1">${category.name}</h1><p>${category.description}</p></div>
+      <svg viewBox="0 0 360 156" aria-hidden="true"><g fill="none" stroke="#c6eee1" stroke-width="3"><path d="M55 130L147 28L315 28L223 130Z" stroke-dasharray="6 7"/><path d="M55 130L147 28M55 130H223"/></g><path stroke="#ffcc89" stroke-width="5" d="M55 130L315 28"/><path fill="#ffcc89" d="M315 28L293 26L300 44Z"/><circle cx="55" cy="130" r="7" fill="white"/></svg></section>
+      <div class="mo-groups">${groups.map((title,j)=>`<details open><summary><span>0${j+1}</span>${title}</summary>${modelCards(models.slice(j*3,j===groups.length-1?undefined:j*3+3))}</details>`).join('')}</div>${categoryNavigation(category.id)}`;
+    return;
+  }
   if (category.id === 'kinematics') {
     root.innerHTML = `<nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span>/</span>运动学</nav>
       <section class="mo-hero"><div><small>MOTION　 /　 12 个交互实验</small>
@@ -55,7 +66,7 @@ function categoryNavigation(active?: string) {
 
 function modelCards(models: Experiment[]) {
   return `<div class="model-grid">${models.map(model => `<article class="model-card">
-    ${model.category === '运动学' ? motionPreview(model.id) : model.preview ? `<img class="model-preview" src="${import.meta.env.BASE_URL}${model.preview}" alt="${model.name}示意图" width="400" height="220"/>` : ''}
+    ${model.category === '运动学' ? motionPreview(model.id) : model.preview ? `<img class="model-preview" src="${import.meta.env.BASE_URL}${model.preview}" alt="${model.name}示意图" width="400" height="220"/>` : forcePreview(model.id)}
     <div class="model-card-content"><h3>${model.name}</h3><p>${model.description}</p><a class="model-entry" href="#/experiment/${model.id}" aria-label="进入${model.name}实验">进入实验</a></div>
   </article>`).join('')}</div>`;
 }

@@ -1,7 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { mkdir } from 'node:fs/promises';
 
-const categories = ['光学', '运动学', '力学', '牛顿第二定律', '曲线运动', '圆周运动', '天体运动', '功、能、动量'];
+const categories = ['光学', '运动学', '受力分析', '牛顿定律', '曲线运动', '圆周运动', '天体运动', '功、能、动量'];
 const problems = new WeakMap<Page, string[]>();
 async function shot(page: Page, name: string) {
   await mkdir('screenshots', { recursive: true }); await page.screenshot({ path: `screenshots/catalog-${name}.png`, fullPage: true });
@@ -18,35 +18,35 @@ test('homepage lists the eight requested directories in order and keeps each rea
   await expect(nav.locator('a strong')).toHaveText(categories);
   await expect(nav.getByRole('link')).toHaveCount(8);
   await expect(nav.getByRole('link', { name: '查看运动学目录' })).toContainText('12 个模型');
-  await expect(nav.getByRole('link', { name: '查看牛顿第二定律目录' })).toContainText('2 个模型');
+  await expect(nav.getByRole('link', { name: '查看牛顿定律目录' })).toContainText('21 个模型');
   await expect(nav.getByRole('link', { name: '查看曲线运动目录' })).toContainText('3 个模型');
   await expect(nav.getByRole('link', { name: '查看圆周运动目录' })).toContainText('暂无模型');
   await expect(page.getByRole('heading', { name: '全部实验', exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: '查看功、能、动量目录' })).toContainText('1 个模型');
   await expect(nav.getByRole('link', { name: '查看天体运动目录' })).toContainText('1 个模型');
-  await expect(page.locator('.model-card')).toHaveCount(20);
+  await expect(page.locator('.model-card')).toHaveCount(60);
   for (const name of ['平抛运动','小球落在弹簧上','外力与曲线运动','板块运动','小船过河','小球与圆弧滑车','天体变轨','凸透镜成像']) await expect(page.getByRole('link', { name: `进入${name}实验`, exact: true })).toHaveCount(1);
   await shot(page, 'home');
 });
 
 test('chapter pages, model breadcrumb, reload and browser back/forward form a working directory flow', async ({ page }) => {
-  await page.getByRole('link', { name: '查看牛顿第二定律目录', exact: true }).tap();
+  await page.getByRole('link', { name: '查看牛顿定律目录', exact: true }).tap();
   await expect(page).toHaveURL(/#\/category\/newtons-second-law$/);
-  await expect(page.getByRole('heading', { level: 1, name: '牛顿第二定律' })).toBeVisible();
-  await expect(page.locator('.model-card')).toHaveCount(2);
+  await expect(page.getByRole('heading', { level: 1, name: '牛顿定律' })).toBeVisible();
+  await expect(page.locator('.model-card')).toHaveCount(21);
   await expect(page.getByRole('link', { name: '进入板块运动实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入小球落在弹簧上实验' })).toBeVisible();
   await expect(page.getByRole('link', { name: '进入平抛运动实验' })).toHaveCount(0);
-  await expect(page.getByRole('link', { name: '查看牛顿第二定律目录', exact: true })).toHaveAttribute('aria-current', 'page');
+  await expect(page.getByRole('link', { name: '查看牛顿定律目录', exact: true })).toHaveAttribute('aria-current', 'page');
   await shot(page, 'newton');
   await page.getByRole('link', { name: '进入板块运动实验' }).tap();
   await expect(page.locator('#plank-stage')).toBeVisible();
-  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '牛顿第二定律', exact: true }).tap();
-  await expect(page.getByRole('heading', { level: 1, name: '牛顿第二定律' })).toBeVisible();
+  await page.locator('.experiment-breadcrumb').getByRole('link', { name: '牛顿定律', exact: true }).tap();
+  await expect(page.getByRole('heading', { level: 1, name: '牛顿定律' })).toBeVisible();
   await page.goBack(); await expect(page.locator('#plank-stage')).toBeVisible();
   await page.goForward(); await page.reload();
-  await expect(page.getByRole('heading', { level: 1, name: '牛顿第二定律' })).toBeVisible();
-  await expect(page).toHaveTitle('牛顿第二定律 · 物理实验室');
+  await expect(page.getByRole('heading', { level: 1, name: '牛顿定律' })).toBeVisible();
+  await expect(page).toHaveTitle('牛顿定律 · 物理实验室');
 });
 
 test('each populated chapter filters correctly and empty directories provide a truthful return path', async ({ page }) => {
@@ -62,7 +62,7 @@ test('each populated chapter filters correctly and empty directories provide a t
   await page.getByRole('link', { name: '查看天体运动目录', exact: true }).tap();
   await expect(page.locator('.model-card')).toHaveCount(1);
   await expect(page.getByRole('link', { name: '进入天体变轨实验' })).toBeVisible();
-  for (const [id, name] of [['mechanics','力学'],['circular-motion','圆周运动']]) {
+  for (const [id, name] of [['circular-motion','圆周运动']]) {
     await page.goto(`/#/category/${id}`);
     await expect(page.getByRole('heading', { level: 1, name, exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: '本目录暂未添加模型', exact: true })).toBeVisible();
@@ -78,8 +78,8 @@ test('the model picker groups real experiments by chapter and old model URLs rem
   await page.goto('/#/experiment/projectile');
   await expect(page.locator('#stage')).toBeVisible();
   const groups = await page.locator('#experiment-picker optgroup').evaluateAll(groups => groups.map(g => g.getAttribute('label')));
-  expect(groups).toEqual(['光学','运动学','牛顿第二定律','曲线运动','天体运动','功、能、动量']);
-  await expect(page.locator('#experiment-picker option')).toHaveCount(20);
+  expect(groups).toEqual(['光学','运动学','受力分析','牛顿定律','曲线运动','天体运动','功、能、动量']);
+  await expect(page.locator('#experiment-picker option')).toHaveCount(60);
   await page.getByLabel('实验模型', { exact: true }).selectOption('river-crossing');
   await expect(page.locator('#river-stage')).toBeVisible();
   await page.locator('.experiment-breadcrumb').getByRole('link', { name: '曲线运动', exact: true }).tap();
