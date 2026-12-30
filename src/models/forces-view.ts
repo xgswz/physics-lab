@@ -1,3 +1,4 @@
+import {energy,momentum,waves,fields,circuits} from './extra';
 import { curves,gravityLessons,duration } from './curves';
 import {forces,laws,fmt,type Lesson} from './forces';
 import type {Experiment} from './index';
@@ -6,7 +7,7 @@ import './motion.css';
 const defaults=(item:Lesson)=>item[3].map(c=>c[4]);
 const picture=(svg:string)=>`<svg viewBox="0 0 800 420" aria-hidden="true">${svg}</svg>`;
 export function forcePreview(id:string){
-  const item=[...forces,...laws,...curves,...gravityLessons].find(l=>l[0]===id);
+  const item=[...forces,...laws,...curves,...gravityLessons,...energy,...momentum,...waves,...fields,...circuits].find(l=>l[0]===id);
   if(!item)return '';
   return `<div class="motion-preview">${picture(item[4](defaults(item),(duration(item,defaults(item))??0)*.36)[0])}</div>`;
 }
@@ -15,7 +16,7 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  let T=duration(item,defaults(item));
  let p=defaults(item),t=0,frame=0,last=0,running=false;
  root.innerHTML=`<div class="motion-lab"><section class="experiment-panel">
- <div class="mo-bar"><h2>${T?'运动演示':'受力示意'}</h2>
+ <div class="mo-bar"><h2>${T?'运动演示':'实验示意'}</h2>
  ${T?'<button class="primary-button" id="fa-play">开始实验</button><button class="quiet-button" id="fa-start">回起点</button><select aria-label="倍速" id="fa-speed"><option value=".25">0.25 ×</option><option value=".5">0.5 ×</option><option selected value="1">1 ×</option><option value="2">2 ×</option></select>':''}
  <button class="quiet-button" id="fa-full">全屏</button></div>
  <div id="mo-stage" role="img" aria-label="${name}"></div>
@@ -93,3 +94,5 @@ function models(list:Lesson[],category:Experiment['category'],chapter:string):Ex
 export const forceModels=[...models(forces,'受力分析','mechanics'),...models(laws,'牛顿定律','newtons-second-law')];
 
 export const curveModels=[...models(curves,'曲线运动','curved-motion'),...models(gravityLessons,'天体运动','celestial-motion')];
+
+export const extraModels=[...models(energy,'功能关系','work-energy'),...models(momentum,'动量','momentum'),...models(waves,'波','waves'),...models(fields,'电场','electric-field'),...models(circuits,'电路','circuits')];

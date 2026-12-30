@@ -1,4 +1,4 @@
-import { forceModels, curveModels } from './forces-view';
+import { forceModels, curveModels, extraModels } from './forces-view';
 import { motionModels } from './motion-view';
 import { mountProjectile } from './projectile-view';
 import { mountSpringDrop } from './spring-drop-view';
@@ -153,4 +153,4 @@ export const experiments: Experiment[] = [...motionModels,...forceModels, {
     '接近焦点时像可能超出画面，可选择“显示全图”查看。物体位于焦点时，出射光平行，光屏上接不到清晰的像。'
   ],
   mount: mountLens
-}, ...curveModels];
+}, ...curveModels, ...extraModels];

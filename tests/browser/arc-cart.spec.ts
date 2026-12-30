@@ -13,7 +13,7 @@ test.afterEach(async ({ page }) => { expect(problems.get(page)).toEqual([]) });
 
 test('the momentum directory and screenshot preset expose peak work and full-return work separately', async ({ page }) => {
   await page.locator('.experiment-breadcrumb').getByRole('link', { name: '动量', exact: true }).tap();
-  await expect(page.locator('.model-card')).toHaveCount(1); await page.getByRole('link', { name: '进入小球与圆弧滑车实验' }).tap();
+  await expect(page.locator('.model-card')).toHaveCount(13); await page.getByRole('link', { name: '进入小球与圆弧滑车实验' }).tap();
   await page.getByRole('button', { name: '最高点', exact: true }).tap();
   await expect(page.locator('#arc-ball-vx')).toHaveText('+2.00'); await expect(page.locator('#arc-cart-vx')).toHaveText('+2.00');
   await expect(page.locator('#arc-height')).toHaveText('1.70 m'); await expect(page.locator('#arc-work')).toHaveText('8.00 J'); await shot(page, 'peak');
