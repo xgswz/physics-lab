@@ -7,7 +7,7 @@ const label=(x:number,y:number,s:string|number,d=false)=>`<text x="${x}" y="${y}
 const action=(id:string,s:string)=>`<g data-action="${id}">${s}</g>`;
 const V=f('电源 (V)',1,24,6),R=f('选中电阻 (Ω)',1,100,3);
 type Part={kind:string,x:number,y:number,r:number,open?:boolean};
-type Board={parts:Part[],wires:number[][]};
+export type Board={parts:Part[],wires:number[][]};
 function preset(j=0):Board{
  const parts:Part[]=[{kind:'电源',x:180,y:323,r:0},{kind:'开关',x:170,y:100,r:0},{kind:'电阻',x:395,y:100,r:3},{kind:'电流表',x:638,y:100,r:0}];
  const wires=[[0,2],[3,4],[5,6],[7,1]];
@@ -107,18 +107,23 @@ export function editor(){
  if(['串联','并联','清空'].includes(id)){save();board=preset(['串联','并联','清空'].indexOf(id));selected=id==='清空'?0:2}
  if(board.parts[selected].r)p[1]=board.parts[selected].r;
  }
- return {command,reset(){board=preset();selected=2;start=-1;msg='';past.length=future.length=0},
+ return {snapshot:()=>({board,selected,start,msg}),command,reset(){board=preset();selected=2;start=-1;msg='';past.length=future.length=0},
  change(r:number){if(board.parts[selected].r){save();board.parts[selected].r=r}},
  move(i:number,x:number,y:number,first:boolean){if(first)save();Object.assign(board.parts[i],{x:Math.max(85,Math.min(715,x)),y:Math.max(86,Math.min(360,y))})},
  render:(u:number)=>diagram(board,u,selected,start,msg)};
 }
 
 const angle=(v:number)=>2.65-v*2.16;
-function meter([u,r,j,h,contact,zero,trim,age]:number[]):ReturnType<Lesson[4]>{
+export function gauge([u,r,j,h,contact,zero,trim,age]:number[]){
  const limit=[[2.5,10,50],[.1,1,5],[1,10,100]][j][h],unit=['V','A','Ω'][j];
  const value=j===0?u:j===1?u/r:r;
  const raw=contact===0?0:j===2?age/100*trim/100/(1+(contact===3?0:r)/(20*limit)):contact===3?0:value/limit*(contact===2?-1:1);
  const fraction=Math.max(-.04,Math.min(1.04,raw+zero/100));
+ return {limit,unit,value,raw,fraction}
+}
+function meter(p:number[]):ReturnType<Lesson[4]>{
+ const [u,r,j,h,contact]=p;
+ const {limit,unit,value,raw,fraction}=gauge(p);
  const xy=(z:number,R:number)=>[212+R*Math.cos(angle(z)),209-R*Math.sin(angle(z))];
  const pos=(z:number,R:number)=>xy(z,R).join(' ');
  let svg='<g class="meter-art"></g>'+path('M29 14H396V402H29Z','#51677a',5,'#263848')+path('M43 27H382V221H43Z','#111e28',5,'#fff9e4');

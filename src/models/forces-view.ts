@@ -45,6 +45,46 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  el('mo-stage').before(tools)
  }
  const stage=el('mo-stage');
+ let view:ReturnType<typeof import('./bench').bench>|undefined,closed=false,moving=false;
+ if(chapter==='circuits'){
+ const bar=document.createElement('div');bar.className='tools';
+ bar.innerHTML='<button class="active">二维示意图</button><button>三维实物</button><button hidden>放大</button><button hidden>缩小</button><button hidden>复位视角</button>';
+ const note=document.createElement('p');note.style.cssText='font-size:14px;margin:6px 0';
+ stage.before(bar,note);
+ const [flat,space,plus,minus,home]=Array.from(bar.querySelectorAll('button'));
+ const host=document.createElement('div');stage.after(host);
+ function mode(on:boolean){
+ stage.hidden=on;host.hidden=!on;
+ flat.classList.toggle('active',!on);space.classList.toggle('active',on);
+ for(const b of [plus,minus,home])b.hidden=!on;
+ note.textContent=on?'拖动空白处旋转 · 双指缩放和平移 · '+(board?'点接线柱连线，拖动元件':id==='multimeter'?'点旋钮换挡，拖动表笔接入':id==='node-voltage'?'点选接线柱追踪节点':'播放观察电子漂移'):'';
+ draw()
+ }
+ flat.onclick=()=>{view?.dispose();view=undefined;host.replaceChildren();mode(false)};
+ space.onclick=async()=>{
+ if(view)return;
+ space.disabled=flat.disabled=true;note.textContent='正在加载三维器材…';
+ try{
+ const {bench}=await import('./bench');if(closed)return;
+ const canvas=document.createElement('canvas');canvas.setAttribute('aria-label',name+'三维实物');canvas.style.cssText='display:block;width:100%;aspect-ratio:1.56;height:auto;touch-action:none;background:radial-gradient(#214861,#081423);border-radius:10px';
+ host.replaceChildren(canvas);
+ view=bench(canvas,id,(key,x,y)=>{
+ if(key.startsWith('move')){board?.move(+key.slice(4),x,y,!moving);moving=true;draw();return}
+ moving=false;
+ if(key==='finish')return;
+ if(board)board.command(key,p);
+ if(key.startsWith('node'))p[6]=+key.slice(4);
+ if(key.startsWith('probe'))p[4]=x;
+ if(key==='dialNext'){p[2]=(p[2]+1)%3;p[4]=0}
+ configure()
+ });
+ mode(true)
+ }catch(err){console.warn(err);flat.click();note.textContent='三维视图暂不可用，请检查浏览器 WebGL 支持。二维实验可继续使用。'}
+ finally{space.disabled=flat.disabled=false}
+ };
+ plus.onclick=()=>view?.zoom(.8);minus.onclick=()=>view?.zoom(1.25);home.onclick=()=>view?.reset()
+ }
+
  let drag='',ox=0,oy=0,moved=false;
  stage.onpointerdown=e=>{
  const a=(e.target as Element).closest('[data-action]')?.getAttribute('data-action');
@@ -85,6 +125,7 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
    }
    if(item[0]==='connected')el('fa-3').parentElement!.style.display=p[2]?'none':'';
    if(item[0]==='equal-time')el('fa-1').parentElement!.style.display=p[2]?'none':'';
+   view?.update(p,t,board?.snapshot());
    const needle=id==='multimeter'?stage.querySelector('path[stroke="#c53325"]'):null;
    const lastD=needle?.getAttribute('d');
    el('mo-stage').innerHTML=picture(svg);
@@ -135,7 +176,7 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  document.addEventListener('fullscreenchange',full);
  el('mo-default').onclick=()=>{board?.reset();p=defaults(item);if(T)el('fa-speed').value='1';configure()};
  configure();
- return ()=>{stop();document.removeEventListener('fullscreenchange',full)};
+ return ()=>{closed=true;view?.dispose();stop();document.removeEventListener('fullscreenchange',full)};
 }
 function models(list:Lesson[],category:Experiment['category'],chapter:string):Experiment[]{
  return list.map((l,i)=>({
