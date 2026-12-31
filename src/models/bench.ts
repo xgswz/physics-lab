@@ -11,9 +11,10 @@ export function bench(canvas:HTMLCanvasElement,id:string,command:(key:string,x:n
  scene.add(lab,new T.HemisphereLight(0xfaffff,0x8eaac8,1.7));
  const key=new T.DirectionalLight(0xfff3df,2.25);key.position.set(-250,450,650);scene.add(key);
  const rim=new T.DirectionalLight(0x9bdfff,1.7);rim.position.set(400,-100,260);scene.add(rim);
+ 
  gpu.shadowMap.enabled=true;key.castShadow=true;key.shadow.mapSize.set(1024,1024);
  Object.assign(key.shadow.camera,{left:-550,right:550,top:500,bottom:-500,far:1700});key.shadow.camera.updateProjectionMatrix();key.shadow.normalBias=1;
- const base=new T.Mesh(new T.PlaneGeometry(2200,1600),new T.ShadowMaterial({opacity:.46}));base.receiveShadow=true;base.position.z=-1;scene.add(base);
+ const base=new T.Mesh(new T.PlaneGeometry(2200,1600),new T.ShadowMaterial({opacity:.46}));base.visible=!(["flux-change","dc-motor","ac-dynamo","lorentz-components","screw-rule","earth-dipole"].includes(id));base.receiveShadow=true;base.position.z=-1;scene.add(base);
  let pitch=.38,yaw=-.12,distance=950,frame=0;
  const render=()=>gpu.render(scene,cam);
  const shift=new T.Vector3();
@@ -25,7 +26,7 @@ export function bench(canvas:HTMLCanvasElement,id:string,command:(key:string,x:n
  const resize=new ResizeObserver(()=>{if(!canvas.clientWidth)return;gpu.setSize(canvas.clientWidth,canvas.clientHeight,false);cam.aspect=canvas.clientWidth/canvas.clientHeight;cam.updateProjectionMatrix();camera()});resize.observe(canvas);
  function clear(){
  cancelAnimationFrame(frame);
- lab.traverse(o=>{if(o instanceof T.Mesh){if(o instanceof T.InstancedMesh)o.dispose();o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}});
+ lab.traverse(o=>{if(o instanceof T.Mesh||o instanceof T.Line){if(o instanceof T.InstancedMesh)o.dispose();o.geometry.dispose();o.material.map?.dispose();o.material.dispose()}});
  lab.clear()
  }
  function mesh(g:T.BufferGeometry,x:number,y:number,z:number,c:number,tag='',opacity=1){
@@ -157,13 +158,87 @@ export function bench(canvas:HTMLCanvasElement,id:string,command:(key:string,x:n
  lab.rotation.z=rotation*Math.PI/180;
  print('←   e⁻                         I   →',400,210+h/2+55,97,340,32)
  }
+ let animateScene:((t:number)=>void)|undefined;
+ function spatial(p:number[]){
+ const [b,q,v,d,j,a]=p,pi=Math.PI,{sin,cos,min,max}=Math;
+ const sphere=(r:number,c:number)=>mesh(new T.SphereGeometry(r,32,24),400,210,0,c);
+ const curve=(fn:(z:number)=>T.Vector3,c:number,r=2,n=150)=>{
+ const points=Array.from({length:n+1},(_,i)=>fn(i/n));
+ const g=new T.TubeGeometry(new T.CatmullRomCurve3(points),n,r,8,false);
+ return mesh(g,400,210,0,c)
+ };
+ const arrow=(x:number,y:number,z:number,dx:number,dy:number,dz:number,c:number)=>{
+ const dir=new T.Vector3(dx,dy,dz),len=dir.length();
+ if(len<.001)return;
+ const obj=new T.ArrowHelper(dir.normalize(),pt(x,y,z),len,c,18,12);
+ obj.line.geometry=obj.line.geometry.clone();obj.cone.geometry=obj.cone.geometry.clone();
+ lab.add(obj)
+ };
+ if(id==='earth-dipole'){
+ const globe=sphere(110,0x24679a);
+ globe.position.z=120;
+ for(let i=-3;i<=3;i++){
+ const a=i*pi/8;curve(u=>pt(400+111*cos(a)*cos(2*pi*u),210-111*sin(a),120+111*cos(a)*sin(2*pi*u)),blue,1,64)
+ }
+ for(let i=0;i<10;i++){
+ const l=i*pi/5;
+ curve(u=>{const a=.8+u*(pi-1.6),r=216*sin(a)**2;return pt(400+r*sin(a)*cos(l),210-r*cos(a),120+r*sin(a)*sin(l))},gold,1.7,64)
+ }
+ const z=b*pi/180,x=400+120*cos(z),y=210-120*sin(z);
+ arrow(x,y,120,-88*cos(z)*sin(z),32*(3*sin(z)**2-1),0,red);
+ sphere(9,ivory).position.copy(pt(x,y,120));print('地理北',400,47,120,100);return
+ }
+ if(id==='ampere-force'){
+ const a=d*pi/180;
+ for(let k=0;k<5;k++)arrow(82,65+k*72,50,620,0,0,blue);
+ tube([[400-170*cos(a),210+170*sin(a),72],[400+170*cos(a),210-170*sin(a),72]],9,steel);
+ arrow(400,210,88,14*q*cos(a),-14*q*sin(a),0,red);
+ arrow(400,210,88,0,0,-150*Math.tanh(b*q*v*sin(a)),gold);return
+ }
+ if(id==='screw-rule'){
+ const s=1-2*q;
+ if(!b){
+ tube([[400,210,-150],[400,210,210]],9,steel);arrow(400,210,45,0,0,180*s,red);
+ for(let i=0;i<4;i++)curve(z=>pt(400+v*13*cos(2*pi*z),210+v*13*sin(2*pi*z),-90+i*92),blue)
+ }else{
+ curve(z=>pt(140+520*z,210+96*cos(24*pi*z),45+96*sin(24*pi*z)),gold,5,320);arrow(400-250*s,210,45,500*s,0,0,blue)
+ }
+ const bead=sphere(11,ivory);animateScene=t=>bead.position.copy(b?pt(140+520*(t/4),210+96*cos(6*pi*t),45+96*s*sin(6*pi*t)):pt(400+13*v*cos(pi*t),210-s*13*v*sin(pi*t),94));return
+ }
+ if(id==='lorentz-components'||id==='magnetic-flight'){
+ const helix=id==='lorentz-components',w=b*q*(helix?1:(1-2*d)*(1-2*j)),h=d*pi/180,
+ r=helix?v*sin(h)/w:v/w,u=helix?v*cos(h):0,T=helix?6:8,scale=min(132/max(.001,Math.abs(r)),300/max(.01,3*u));
+ const pos=(t:number)=>helix?pt(400+(t-3)*u*scale,210-r*scale*cos(t*w),30+r*scale*sin(t*w)):pt(400+r*scale*sin(w*t-a*pi/180),210-r*scale*cos(w*t-a*pi/180),50);
+ if(helix)arrow(76,210,30,650,0,0,blue);else for(const x of [180,620])arrow(x,210,40-130*(1-2*j),0,0,260*(1-2*j),blue);
+ const trajectory=curve(z=>pos(T*z),gold,2,400);
+ const bead=sphere(11,red);
+ animateScene=t=>{trajectory.geometry.setDrawRange(0,Math.floor(400*t/T)*48);bead.position.copy(pos(t))};return
+ }
+ const rotor=new T.Group();lab.add(rotor);
+ for(const k of [-1,1]){
+ block(400+260*k,210,55,94,255,136,k<0?red:navy);
+ print(k<0?'N':'S',400+260*k,210,125,60,45)
+ }
+ arrow(205,210,40,390,0,0,blue);
+ const dynamo=id==='ac-dynamo',motor=id==='dc-motor';
+ for(let i=-2;i<=2;i++){
+ const z=50+i*6;
+ const wire=tube([[400,62,z],[400,62,z+134],[400,358,z+134],[400,358,z],[400,358,z-134],[400,62,z-134],[400,62,z]],3,gold);
+ rotor.add(wire)
+ }
+ tube([[400,28,50],[400,392,50]],6,steel);
+ rotor.position.z=50;rotor.children.forEach(o=>o.position.z-=50);
+ animateScene=t=>{rotor.rotation.y=(motor||dynamo?pi*t:d*pi/180+2*pi*j*t)}
+ }
+
  let current='';
  function update(p:number[],t:number,snapshot?:Snapshot){
  const signature=JSON.stringify([p,snapshot]);
  if(current!==signature){
- current=signature;clear();
- if(snapshot)circuit(snapshot,p[0]);else if(id==='multimeter')meter(p);else if(id==='node-voltage')nodes(p);else conductor(p)
+ current=signature;clear();animateScene=undefined;
+ if(snapshot)circuit(snapshot,p[0]);else if(id==='multimeter')meter(p);else if(id==='node-voltage')nodes(p);else if(id==="drift-current"||id==="resistivity")conductor(p);else spatial(p)
  }
+ animateScene?.(t);
  if(particles){
  const h=particles.userData.h*.44;
  for(let i=0;i<particles.count;i++)particles.setMatrixAt(i,matrix.makeTranslation(width/2-(i*139.31+t*speed)%width,h*Math.sin(35*i),97+h*Math.sin(i*49)));
@@ -214,7 +289,7 @@ export function bench(canvas:HTMLCanvasElement,id:string,command:(key:string,x:n
  canvas.onpointercancel=()=>{pointers.clear();target='';current='';command('finish',0,0);updateAfter()};
  canvas.onwheel=e=>{e.preventDefault();zoom(Math.exp(e.deltaY*.001))};
  camera();
- return {update(p:number[],t:number,s?:Snapshot){updateAfter=()=>update(p,t,s);updateAfter()},
+ return {render,update(p:number[],t:number,s?:Snapshot){updateAfter=()=>update(p,t,s);updateAfter()},
  reset(){shift.set(0,0,0);pitch=.38;yaw=-.12;distance=950;camera()},zoom,
  dispose(){resize.disconnect();clear();base.geometry.dispose();base.material.dispose();key.shadow.dispose();gpu.dispose();gpu.forceContextLoss()}}
 }

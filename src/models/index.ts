@@ -10,7 +10,7 @@ import { mountOrbitTransfer } from './orbit-transfer-view';
 import { mountLens } from './convex-lens-view';
 
 export const experimentCategories = [
-  { id: 'optics', name: '光学', description: '初中物理 · 观察光的传播、折射与成像。' },
+  { id: 'optics', name: '光学', description: '从反射、折射与成像到干涉、衍射和偏振。' },
   { id: 'kinematics', name: '运动学', description: '从质点与参考系到追及相遇、纸带和光电门测速。' },
   { id: 'mechanics', name: '受力分析', description: '认识力、力的合成分解与物体的平衡。' },
   { id: 'newtons-second-law', name: '牛顿定律', description: '从受力出发，理解物体的加速度与运动变化。' },
@@ -21,6 +21,10 @@ export const experimentCategories = [
   { id: 'waves', name: '波', description: '观察波的传播，理解波长、频率与波速的关系。' },
   { id: 'electric-field', name: '电场', description: '认识电场强度、电势与电荷在电场中的运动。' },
   { id: 'circuits', name: '电路', description: '探索电流、电压、电阻与电路连接方式的关系。' },
+  { id:'magnetism',name:'磁场',description:'从磁场方向、安培力到带电粒子的空间运动。' },
+  { id:'induction',name:'电磁感应',description:'改变磁通量，观察感应电流与能量转化。' },
+  { id:'ac',name:'交流电',description:'观察交流电的产生、变压、输电与信号调制。' },
+  { id:'thermal',name:'热学',description:'从分子运动到气体状态变化与热机循环。' },
 ] as const;
 export type ExperimentCategory = typeof experimentCategories[number];
 

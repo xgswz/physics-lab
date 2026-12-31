@@ -1,3 +1,4 @@
+import {magnetic,induction,ac,optics,thermal} from './topics';
 import {editor} from './electric';
 import {energy,momentum,waves,fields,circuits} from './extra';
 import { curves,gravityLessons,duration } from './curves';
@@ -8,7 +9,7 @@ import './motion.css';
 const defaults=(item:Lesson)=>item[3].map(c=>c[4]);
 const picture=(svg:string)=>`<svg viewBox="0 0 800 420" aria-hidden="true">${svg}</svg>`;
 export function forcePreview(id:string){
-  const item=[...forces,...laws,...curves,...gravityLessons,...energy,...momentum,...waves,...fields,...circuits].find(l=>l[0]===id);
+  const item=[...forces,...laws,...curves,...gravityLessons,...energy,...momentum,...waves,...fields,...circuits,...magnetic,...induction,...ac,...optics,...thermal].find(l=>l[0]===id);
   if(!item)return '';
   return `<div class="motion-preview">${picture(item[4](defaults(item),(duration(item,defaults(item))??0)*.36)[0])}</div>`;
 }
@@ -46,18 +47,21 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  }
  const stage=el('mo-stage');
  let view:ReturnType<typeof import('./bench').bench>|undefined,closed=false,moving=false;
- if(chapter==='circuits'){
+ const spatial=['earth-dipole','ampere-force','screw-rule','lorentz-components','magnetic-flight','dc-motor','flux-change','ac-dynamo'].includes(id);
+ if(chapter==='circuits'||spatial){
  const bar=document.createElement('div');bar.className='tools';
  bar.innerHTML='<button class="active">二维示意图</button><button>三维实物</button><button hidden>放大</button><button hidden>缩小</button><button hidden>复位视角</button>';
  const note=document.createElement('p');note.style.cssText='font-size:14px;margin:6px 0';
  stage.before(bar,note);
+
  const [flat,space,plus,minus,home]=Array.from(bar.querySelectorAll('button'));
  const host=document.createElement('div');stage.after(host);
+ if(spatial)space.textContent='三维观察';
  function mode(on:boolean){
  stage.hidden=on;host.hidden=!on;
  flat.classList.toggle('active',!on);space.classList.toggle('active',on);
  for(const b of [plus,minus,home])b.hidden=!on;
- note.textContent=on?'拖动空白处旋转 · 双指缩放和平移 · '+(board?'点接线柱连线，拖动元件':id==='multimeter'?'点旋钮换挡，拖动表笔接入':id==='node-voltage'?'点选接线柱追踪节点':'播放观察电子漂移'):'';
+ note.textContent=on?'拖动空白处旋转 · 双指缩放和平移 · '+(board?'点接线柱连线，拖动元件':id==='multimeter'?'点旋钮换挡，拖动表笔接入':id==='node-voltage'?'点选接线柱追踪节点':spatial?'转动视角观察空间关系':'播放观察电子漂移'):'';
  draw()
  }
  flat.onclick=()=>{view?.dispose();view=undefined;host.replaceChildren();mode(false)};
@@ -85,13 +89,57 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  plus.onclick=()=>view?.zoom(.8);minus.onclick=()=>view?.zoom(1.25);home.onclick=()=>view?.reset()
  }
 
+ if(['magnetism','induction','ac','optics','thermal'].includes(chapter)&&id!=='convex-lens'){
+ const tools=document.createElement('div');tools.className='tools';
+ const save=(blob:Blob,ext:string)=>{
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name+'.'+ext;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+ };
+ const data=document.createElement('button');data.textContent='导出数据 CSV';
+ data.onclick=()=>{
+ const row=(a:(string|number)[])=>a.map(v=>'"'+String(v).replaceAll('"','""')+'"').join(',');
+ const rows=[row(['参数','设定值']),...fields.map((f,i)=>row([f[0],f[5]?.[p[i]]??p[i]])),''];
+ for(let j=0;j<=(T?100:0);j++){
+ const time=(T??0)*j/100,values=scene(p,time)[1];
+ if(!j)rows.push(row(['演示时间 (s)',...Object.keys(values)]));
+ rows.push(row([time,...Object.values(values)]))
+ }
+ save(new Blob(['\ufeff'+rows.join('\r\n')],{type:'text/csv;charset=utf-8'}),'csv')
+ };
+ const photo=document.createElement('button');photo.textContent='保存画面 PNG';
+ photo.onclick=async()=>{
+ const cv=document.createElement('canvas');cv.width=1600;cv.height=840;const ctx=cv.getContext('2d')!;
+ ctx.fillStyle='#081523';ctx.fillRect(0,0,1600,840);
+ if(view){
+ const source=root.querySelector('canvas')!;view.render();const w=840*source.width/source.height;
+ ctx.drawImage(source,(1600-w)/2,0,w,840)
+ }else{
+ const img=new Image(),svg=stage.querySelector('svg')!.cloneNode(true) as SVGElement;
+ svg.setAttribute('width','800');svg.setAttribute('height','420');svg.setAttribute('style','font:17px sans-serif');
+ img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(new XMLSerializer().serializeToString(svg));
+ await img.decode();ctx.drawImage(img,0,0,1600,840)
+ }
+ cv.toBlob(blob=>{if(blob)save(blob,'png')})
+ };
+ tools.append(photo,data);el('mo-data').after(tools)
+ }
+
  let drag='',ox=0,oy=0,moved=false;
  stage.onpointerdown=e=>{
+ if(['young-slits','slit-diffraction','molecular-force'].includes(id)){
+ stage.setPointerCapture(e.pointerId);drag='measure';measure(e);return
+ }
  const a=(e.target as Element).closest('[data-action]')?.getAttribute('data-action');
  if(!a)return;
  stage.setPointerCapture(e.pointerId);drag=a;ox=e.clientX;oy=e.clientY;moved=false
  };
+ function measure(e:PointerEvent){
+ const x=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.querySelector('svg')!.getScreenCTM()!.inverse()).x;
+ const i=id==='molecular-force'?0:3,[,lo,hi,step]=fields[i];
+ const value=i===0?.85+1.15*(x-65)/670:(x-400)/35;
+ p[i]=+Math.max(lo,Math.min(hi,Math.round(value/step)*step)).toFixed(3);configure()
+ }
  stage.onpointermove=e=>{
+ if(drag==='measure'){measure(e);return}
  if(drag.startsWith('probe')){
  const probe=stage.querySelector('[data-action="'+drag+'"]')!;
  const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.querySelector('svg')!.getScreenCTM()!.inverse());
@@ -125,6 +173,10 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
    }
    if(item[0]==='connected')el('fa-3').parentElement!.style.display=p[2]?'none':'';
    if(item[0]==='equal-time')el('fa-1').parentElement!.style.display=p[2]?'none':'';
+   if(id==='lorentz-components'){
+     const btns=root.querySelectorAll<HTMLButtonElement>('.tools button');
+     btns[1].hidden=!!p[5];if(p[5]&&view)btns[0].click()
+   }
    view?.update(p,t,board?.snapshot());
    const needle=id==='multimeter'?stage.querySelector('path[stroke="#c53325"]'):null;
    const lastD=needle?.getAttribute('d');
@@ -181,7 +233,7 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
 function models(list:Lesson[],category:Experiment['category'],chapter:string):Experiment[]{
  return list.map((l,i)=>({
    id:l[0],name:l[1],category,description:l[2],mount:root=>mount(root,l,list[(i+1)%list.length],chapter),
-   assumptions:category==='电路'?'直流电学 · 理想化教学模型 · 动画速度与尺寸为示意':category==='天体运动'?'理想模型 · 动画时间已压缩 · 箭头和偏角为示意': '二维教学模型 · g = 9.8 m/s² · 尺寸与箭头长度为示意，以数值为准',
+   assumptions:['magnetism','induction','ac','optics','thermal'].includes(chapter)?'教学示意 · 尺寸与动画速度可缩放，实际量以参数和读数为准':category==='电路'?'直流电学 · 理想化教学模型 · 动画速度与尺寸为示意':category==='天体运动'?'理想模型 · 动画时间已压缩 · 箭头和偏角为示意': '二维教学模型 · g = 9.8 m/s² · 尺寸与箭头长度为示意，以数值为准',
    instructions:[l[2],'可拖动滑块或输入数值。改变参数后，图形与读数同步更新。',l[5]?'可暂停、慢放或拖动进度条。调参后从初始状态重新演示。':'本实验按当前参数直接计算，调整参数即可比较不同状态。']
  }));
 }
@@ -189,4 +241,5 @@ export const forceModels=[...models(forces,'受力分析','mechanics'),...models
 
 export const curveModels=[...models(curves,'曲线运动','curved-motion'),...models(gravityLessons,'天体运动','celestial-motion')];
 
-export const extraModels=[...models(energy,'功能关系','work-energy'),...models(momentum,'动量','momentum'),...models(waves,'波','waves'),...models(fields,'电场','electric-field'),...models(circuits,'电路','circuits')];
+export const extraModels=[...models(energy,'功能关系','work-energy'),...models(momentum,'动量','momentum'),...models(waves,'波','waves'),...models(fields,'电场','electric-field'),...models(circuits,'电路','circuits'),
+ ...models(magnetic,'磁场','magnetism'),...models(induction,'电磁感应','induction'),...models(ac,'交流电','ac'),...models(optics,'光学','optics'),...models(thermal,'热学','thermal')];

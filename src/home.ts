@@ -54,12 +54,12 @@ export function renderCategory(root: HTMLElement, category: ExperimentCategory) 
   root.innerHTML = `
     <nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span aria-hidden="true">/</span><span>${category.name}</span></nav>
     <section class="library-intro chapter-intro"><h1 id="category-title" tabindex="-1">${category.name}</h1><p>${category.description}</p></section>
-    ${category.id==='circuits'?'':categoryNavigation(category.id)}
+    ${['circuits','magnetism','induction','ac','optics','thermal'].includes(category.id)?'':categoryNavigation(category.id)}
     <section class="chapter-models" aria-label="${category.name}模型">
       <div class="library-heading"><h2>本目录模型</h2><span>${models.length} 个模型</span></div>
       ${models.length ? modelCards(models) : '<div class="chapter-empty"><h2>本目录暂未添加模型</h2><p>之后新增的相关实验会显示在这里。</p><a class="model-entry" href="#/">返回实验目录</a></div>'}
     </section>
-    ${category.id==='circuits'?categoryNavigation(category.id):''}<footer class="library-footer">联网完成离线准备后，章节目录和模型均可离线使用。</footer>`;
+    ${['circuits','magnetism','induction','ac','optics','thermal'].includes(category.id)?categoryNavigation(category.id):''}<footer class="library-footer">联网完成离线准备后，章节目录和模型均可离线使用。</footer>`;
 }
 
 function categoryNavigation(active?: string) {
@@ -70,7 +70,7 @@ function categoryNavigation(active?: string) {
 }
 
 function modelCards(models: Experiment[]) {
-  return `<div class="model-grid">${models.map(model => `<article class="model-card ${model.category==='电路'?'electric':''}">
+  return `<div class="model-grid">${models.map(model => `<article class="model-card ${['电路','磁场','电磁感应','交流电','光学','热学'].includes(model.category)?'electric':''}">
     ${model.category === '运动学' ? motionPreview(model.id) : model.preview ? `<img class="model-preview" src="${import.meta.env.BASE_URL}${model.preview}" alt="${model.name}示意图" width="400" height="220"/>` : forcePreview(model.id)}
     <div class="model-card-content"><h3>${model.name}</h3><p>${model.description}</p><a class="model-entry" href="#/experiment/${model.id}" aria-label="进入${model.name}实验">进入实验</a></div>
   </article>`).join('')}</div>`;

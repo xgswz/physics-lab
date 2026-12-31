@@ -24,8 +24,8 @@ function renderRoute() {
   dispose = undefined;
   const page = document.querySelector<HTMLElement>('#page-root')!;
   const route = location.hash || '#/';
-  document.body.classList.toggle('night',!route.startsWith('#/experiment/')||experiments.some(m=>m.category==='电路'&&route.endsWith('/'+m.id)));
-  page.classList.toggle('electric',route.endsWith('/circuits'));
+  document.body.classList.toggle('night',!route.startsWith('#/experiment/')||experiments.some(m=>['电路','磁场','电磁感应','交流电','光学','热学'].includes(m.category)&&m.id!=='convex-lens'&&route.endsWith('/'+m.id)));
+  page.classList.toggle('electric',/\/(circuits|magnetism|induction|ac|optics|thermal)$/.test(route));
   const directory = document.querySelector<HTMLAnchorElement>('.directory-link')!;
   const instructions = (items: string[]) => { document.querySelector('#model-instructions')!.innerHTML = items.map(text => `<li>${text}</li>`).join(''); };
   instructions(['在实验目录中选择章节，再进入对应模型；也可从首页“全部实验”直接进入模型。各模型可调整参数，运动类实验还支持暂停和慢放。', '通过顶部“实验目录”或网站名称返回首页，实验页的章节名称可返回所属目录。']);

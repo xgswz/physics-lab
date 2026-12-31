@@ -178,9 +178,11 @@ test('offline homepage and model navigation remain usable after closing the page
   await page.reload();
   await context.setOffline(true);
   await page.reload();
-  expect(await notebookBackgroundLoads(page)).toBe(true);
+  await expect(page.locator('.feature svg')).toBeVisible();
   await expect(page.getByRole('heading', { level: 1, name: '初高中物理实验' })).toBeVisible();
   await page.getByRole('link', { name: '进入平抛运动实验' }).tap();
+  await expect(page.locator('#stage')).toBeVisible();
+  expect(await notebookBackgroundLoads(page)).toBe(true);
   await page.getByRole('button', { name: '开始实验', exact: true }).tap();
   await expect(page.locator('#run-status')).toHaveText('运动中');
   await page.getByRole('link', { name: '物理实验室首页' }).tap();
