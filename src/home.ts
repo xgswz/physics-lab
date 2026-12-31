@@ -6,9 +6,13 @@ import { experimentCategories, experiments, type Experiment, type ExperimentCate
 export function renderHome(root: HTMLElement) {
   root.innerHTML = `
     <section class="library-intro" aria-labelledby="library-title">
-      <h1 id="library-title" tabindex="-1">初高中物理实验</h1>
+      <small>PHYSICS　 /　 INTERACTIVE LAB</small><h1 id="library-title" tabindex="-1">初高中物理实验</h1>
       <p>按章节选择模型，调整参数，观察变化。</p>
     </section>
+    <section class="feature"><div><small>FEATURED　 /　 11</small><h2>电路 · 从电子到电表</h2><p>连接电路，追踪电流，用指针表读出测量结果。</p><a href="#/category/circuits">探索电路　 ↗</a></div>
+    <svg viewBox="0 0 480 260" aria-hidden="true"><defs><radialGradient id="blueCore" cx=".32" cy=".22" r=".8"><stop stop-color="white"/><stop offset=".27" stop-color="#72fff8"/><stop offset=".8" stop-color="#08779a"/><stop offset="1" stop-color="#032c4c"/></radialGradient></defs>
+    <circle cx="240" cy="130" r="44" fill="url(#blueCore)"/>
+    ${[0,36,-36].map((a,i)=>`<g transform="rotate(${a} 240 130)"><ellipse cx="240" cy="130" rx="188" ry="60" fill="none" stroke="#55ebff" stroke-width="1.6"/><circle r="10" fill="url(#blueCore)"><animateMotion dur="${5+i}s" repeatCount="indefinite" path="M52 130a188 60 0 1 0 376 0a188 60 0 1 0 -376 0"/></circle></g>`).join('')}</svg></section>
     <div class="library-heading"><h2>实验目录</h2><span>${experimentCategories.length} 个目录 · ${experiments.length} 个模型</span></div>
     ${categoryNavigation()}
     <div class="library-heading"><h2>全部实验</h2><span>也可以直接进入模型</span></div>
@@ -50,12 +54,12 @@ export function renderCategory(root: HTMLElement, category: ExperimentCategory) 
   root.innerHTML = `
     <nav class="experiment-breadcrumb" aria-label="当前位置"><a href="#/">实验目录</a><span aria-hidden="true">/</span><span>${category.name}</span></nav>
     <section class="library-intro chapter-intro"><h1 id="category-title" tabindex="-1">${category.name}</h1><p>${category.description}</p></section>
-    ${categoryNavigation(category.id)}
+    ${category.id==='circuits'?'':categoryNavigation(category.id)}
     <section class="chapter-models" aria-label="${category.name}模型">
       <div class="library-heading"><h2>本目录模型</h2><span>${models.length} 个模型</span></div>
       ${models.length ? modelCards(models) : '<div class="chapter-empty"><h2>本目录暂未添加模型</h2><p>之后新增的相关实验会显示在这里。</p><a class="model-entry" href="#/">返回实验目录</a></div>'}
     </section>
-    <footer class="library-footer">联网完成离线准备后，章节目录和模型均可离线使用。</footer>`;
+    ${category.id==='circuits'?categoryNavigation(category.id):''}<footer class="library-footer">联网完成离线准备后，章节目录和模型均可离线使用。</footer>`;
 }
 
 function categoryNavigation(active?: string) {
@@ -66,7 +70,7 @@ function categoryNavigation(active?: string) {
 }
 
 function modelCards(models: Experiment[]) {
-  return `<div class="model-grid">${models.map(model => `<article class="model-card">
+  return `<div class="model-grid">${models.map(model => `<article class="model-card ${model.category==='电路'?'electric':''}">
     ${model.category === '运动学' ? motionPreview(model.id) : model.preview ? `<img class="model-preview" src="${import.meta.env.BASE_URL}${model.preview}" alt="${model.name}示意图" width="400" height="220"/>` : forcePreview(model.id)}
     <div class="model-card-content"><h3>${model.name}</h3><p>${model.description}</p><a class="model-entry" href="#/experiment/${model.id}" aria-label="进入${model.name}实验">进入实验</a></div>
   </article>`).join('')}</div>`;

@@ -186,26 +186,4 @@ export const fields:Lesson[]=[
  }]
 ];
 
-const wire=(h:number,t:number,speed:number)=>rect(90,210-h,620,2*h)+repeat(36,i=>ball(698-((i%12*50+t*speed)%596),210+(Math.floor(i/12)-1)*h*.6,5,blue))+vec(280,66,240,0,'I')+txt(400,375,'电子漂移方向 ←');
-const resistor=(x:number,y:number,r:number)=>rect(x-53,y-18,106,36,'white')+txt(x,y+7,r+' Ω');
-const source=(u:number)=>line(120,115,120,330)+line(120,330,390,330)+line(390,300,390,360)+line(410,316,410,344,ink,6)+line(410,330,680,330)+line(680,330,680,115)+txt(400,393,'＋ '+u+' V −');
-const r2=f('电阻 R₂ (Ω)',1,100,30);
-export const circuits:Lesson[]=[
- ['drift-current','电流的微观表达式','电子漂移方向与传统电流相反。调节电子数密度、横截面积和漂移速率，验证 I = neSv。动画仅示意方向与速率。',[f('数密度 (10²⁸/m³)',1,10,8),f('横截面积 (mm²)',1,10,3),f('漂移速率 (mm/s)',.1,2,.4,.1)],([n,S,v],t)=>[wire(30+S*7,t,v*100),{'电流 (A)':1.602*n*S*v,'电流密度 (A/mm²)':1.602*n*v}],6],
- ['resistivity','电阻定律与微观导电','保持温度不变，改变材料、长度与横截面积。比较相同电压下的电流，电子运动为示意。',[choice('材料','铜','铝','镍铬合金'),f('长度 (m)',1,50,20),f('横截面积 (mm²)',.1,2,.5,.1),V],([j,L,S,U],t)=>{
- const rho=[.017,.028,1.1][j],r=rho*L/S;
- return [wire(24+40*S,t,160*Math.tanh(U/(r*S*30)))+txt(400,117,'L = '+L+' m'),{'ρ (Ω·mm²/m)':rho,'电阻 (Ω)':r,'电流 (A)':U/r}]
- },6],
- ['circuit-lab','电路实验室','切换串联和并联，断开或闭合干路开关。忽略导线和电源内阻。',[V,R,r2,choice('连接','串联','并联'),choice('开关','闭合','断开')],([u,a,b,j,off])=>{
- const r=j?a*b/(a+b):a+b,I=off?0:u/r;
- return [source(u)+line(120,115,166,115)+ball(166,115,5)+line(166,115,230,115-off*52,green,5)+ball(230,115,5)+line(230,115,680,115)+(j?line(255,115,255,228)+line(255,228,640,228)+line(640,228,640,115)+resistor(450,115,a)+resistor(450,228,b):resistor(340,115,a)+resistor(561,115,b))+txt(440,55,j?'并联':'串联'),{'负载 (Ω)':r,'干路 (A)':I,'I₁ (A)':j?I*r/a:I,'I₂ (A)':j?I*r/b:I,'功率 (W)':u*I}]
- }],
- ['node-voltage','复杂电路等效与节点法','三个支路连接同一节点，底端接地。取左右支路流入、下支路流出为正，验证 I₁ + I₂ = I₃。',[f('左端 (V)',0,20,12),f('右端 (V)',0,20,5),R,r2,f('电阻 R₃ (Ω)',1,100,10)],([u,v,a,b,c])=>{
- const w=(u/a+v/b)/(1/a+1/b+1/c);
- return [line(80,140,720,140)+line(400,140,400,340)+line(365,340,435,340)+line(378,350,422,350)+line(390,360,410,360)+resistor(234,140,a)+resistor(566,140,b)+group(resistor(0,0,c),400,244,90)+ball(400,140,9)+txt(80,107,u+' V')+txt(720,107,v+' V')+txt(400,80,fmt(w)+' V',green),{'节点 (V)':w,'I₁ (A)':(u-w)/a,'I₂ (A)':(v-w)/b,'I₃ (A)':w/c}]
- }],
- ['multimeter','万用表的使用','电压档并联，电流档串联，测电阻时断电并单独测量。选择合适量程，OL 表示超量程。',[V,R,choice('测量','直流电压','直流电流','电阻'),choice('量程','低','高')],([u,r,j,k])=>{
- const limit=[[2,20],[.2,10],[20,200]][j][k],value=[u,u/r,r][j],unit=['V','A','Ω'][j];
- return [(j===2?'':source(u))+line(120,115,680,115)+resistor(j===1?300:400,115,r)+(j===1?'':line(235,115,235,222)+line(235,222,565,222)+line(565,222,565,115))+group(rect(-98,-40,196,80,ink)+txt(0,7,value>limit?'OL':value.toFixed(3)+' '+unit,'white'),j===1?540:400,j===1?115:222)+txt(400,52,'量程 '+limit+' '+unit),{'接法':['并联','串联','断电隔离'][j],'读数':value>limit?'OL':fmt(value)+' '+unit}]
- }]
-];
+export {circuits} from './electric.ts';

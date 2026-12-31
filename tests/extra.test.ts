@@ -1,3 +1,4 @@
+import {solve} from '../src/models/electric.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {energy,momentum,waves,fields,circuits} from '../src/models/extra.ts';
@@ -18,9 +19,9 @@ for(const [id,,,controls,scene,T=0] of groups.flat())test(id,()=>{
 test('momentum balance and parallel branches',()=>{
  const data=momentum.find(l=>l[0]==='verify-momentum')![4]([2,3,5,.5],3)[1];
  assert.equal(data['碰前动量'],data['碰后动量']);
- const read=circuits[2][4];
- assert.equal(read([12,6,3,1,0],0)[1]['干路 (A)'],6);
- assert.equal(read([12,6,3,1,1],0)[1]['干路 (A)'],0);
+ const parts=[0,6,3].map(r=>({kind:'电阻',r,x:0,y:0}));
+ assert.equal(solve({parts,wires:[[0,2],[2,4],[1,3],[3,5]]},12).total,6);
+ assert.equal(solve({parts,wires:[]},12).total,0);
 });
 
 test('electric flight responds to speed at fixed time',()=>{

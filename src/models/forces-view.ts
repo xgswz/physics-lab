@@ -1,3 +1,4 @@
+import {editor} from './electric';
 import {energy,momentum,waves,fields,circuits} from './extra';
 import { curves,gravityLessons,duration } from './curves';
 import {forces,laws,fmt,type Lesson} from './forces';
@@ -33,14 +34,65 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  <nav class="mo-next"><a href="#/category/${chapter}">返回章节目录</a><a href="#/experiment/${next[0]}">下一实验 · ${next[1]} →</a></nav>`;
  const el=(id:string)=>root.querySelector<HTMLInputElement>('#'+id)!;
  const lab=root.querySelector<HTMLElement>('.motion-lab')!;
+
+ const id=item[0],board=id==='circuit-lab'?editor():null;
+ if(board){
+ const tools=document.createElement('div');
+ tools.className='tools';
+ for(const key of ['串联','并联','＋电阻','＋开关','＋电流表','＋电压表','删除','撤销','重做','清空']){
+ const b=document.createElement('button');b.textContent=key;b.onclick=()=>{board.command(key,p);configure()};tools.append(b)
+ }
+ el('mo-stage').before(tools)
+ }
+ const stage=el('mo-stage');
+ let drag='',ox=0,oy=0,moved=false;
+ stage.onpointerdown=e=>{
+ const a=(e.target as Element).closest('[data-action]')?.getAttribute('data-action');
+ if(!a)return;
+ stage.setPointerCapture(e.pointerId);drag=a;ox=e.clientX;oy=e.clientY;moved=false
+ };
+ stage.onpointermove=e=>{
+ if(drag.startsWith('probe')){
+ const probe=stage.querySelector('[data-action="'+drag+'"]')!;
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.querySelector('svg')!.getScreenCTM()!.inverse());
+ probe.innerHTML='<path d="M'+pt.x+' '+pt.y+'v75" stroke="'+(drag==='probe0'?'#fb6464':'#9ab8cd')+'" stroke-width="13"/>';
+ return
+ }
+ if(!board||!drag.startsWith('part')||Math.hypot(e.clientX-ox,e.clientY-oy)<5&&!moved)return;
+ const pos=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.querySelector('svg')!.getScreenCTM()!.inverse());
+ board.move(+drag.slice(4),pos.x,pos.y,!moved);moved=true;draw()
+ };
+ stage.onpointercancel=()=>{drag='';draw()};
+ stage.onpointerup=e=>{
+ if(!drag)return;
+ if(drag.startsWith('probe')){
+ const pt=new DOMPoint(e.clientX,e.clientY).matrixTransform(stage.querySelector('svg')!.getScreenCTM()!.inverse());
+ const red=drag==='probe0';
+ p[4]=Math.abs(pt.y-171)>64?0:Math.abs(pt.x-470)<66?(red?1:2):Math.abs(pt.x-734)<66?(red?2:1):0;
+ }
+ if(drag.startsWith('dial')){p[2]=drag==='dialNext'?(p[2]+1)%3:+drag.slice(4);p[4]=0}
+ if(!moved){
+ if(board)board.command(drag,p);
+ if(drag.startsWith('node'))p[6]=+drag.slice(4);
+ configure()}
+ drag=''
+ };
+
  function draw(){
-   const [svg,data]=scene(p,t);
+   const [svg,data]=board?board.render(p[0]):scene(p,t);
    if(item[0]==='gravity-orbit'){
      for(const j of [0,1,4,5])el('fa-'+j).parentElement!.style.display=(j<2?p[3]<2:p[3]===2)?'':'none';
    }
    if(item[0]==='connected')el('fa-3').parentElement!.style.display=p[2]?'none':'';
    if(item[0]==='equal-time')el('fa-1').parentElement!.style.display=p[2]?'none':'';
+   const needle=id==='multimeter'?stage.querySelector('path[stroke="#c53325"]'):null;
+   const lastD=needle?.getAttribute('d');
    el('mo-stage').innerHTML=picture(svg);
+   const hand=stage.querySelector('path[stroke="#c53325"]');
+   if(hand&&lastD&&lastD!==hand.getAttribute('d')){
+     const anim=document.createElementNS('http://www.w3.org/2000/svg','animate');
+     anim.setAttribute('attributeName','d');anim.setAttribute('from',lastD);anim.setAttribute('to',hand.getAttribute('d')!);anim.setAttribute('dur','0.32s');hand.append(anim);anim.beginElement()
+   }
    el('mo-data').innerHTML=Object.entries(data).map(([key,value])=>`<div>${key}<strong>${typeof value==='number'?fmt(value):value}</strong></div>`).join('');
    if(T){
      el('fa-play').textContent=running?'暂停':t>=T?'重播':t?'继续':'开始实验';
@@ -59,6 +111,7 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
    c.addEventListener(c.type==='number'?'change':'input',()=>{
      const [,min,max,step]=fields[i];
      if(c.value!=='')p[i]=+Math.max(min,Math.min(max,min+Math.round((+c.value-min)/step)*step)).toFixed(5);
+     if(board&&i===1)board.change(p[1]);
      configure();
    });
  }));
@@ -80,14 +133,14 @@ function mount(root:HTMLElement,item:Lesson,next:Lesson,chapter:string){
  el('fa-full').hidden=!document.fullscreenEnabled;
  el('fa-full').onclick=()=>{if(document.fullscreenElement)void document.exitFullscreen();else void lab.requestFullscreen()};
  document.addEventListener('fullscreenchange',full);
- el('mo-default').onclick=()=>{p=defaults(item);if(T)el('fa-speed').value='1';configure()};
+ el('mo-default').onclick=()=>{board?.reset();p=defaults(item);if(T)el('fa-speed').value='1';configure()};
  configure();
  return ()=>{stop();document.removeEventListener('fullscreenchange',full)};
 }
 function models(list:Lesson[],category:Experiment['category'],chapter:string):Experiment[]{
  return list.map((l,i)=>({
    id:l[0],name:l[1],category,description:l[2],mount:root=>mount(root,l,list[(i+1)%list.length],chapter),
-   assumptions:category==='天体运动'?'理想模型 · 动画时间已压缩 · 箭头和偏角为示意': '二维教学模型 · g = 9.8 m/s² · 尺寸与箭头长度为示意，以数值为准',
+   assumptions:category==='电路'?'直流电学 · 理想化教学模型 · 动画速度与尺寸为示意':category==='天体运动'?'理想模型 · 动画时间已压缩 · 箭头和偏角为示意': '二维教学模型 · g = 9.8 m/s² · 尺寸与箭头长度为示意，以数值为准',
    instructions:[l[2],'可拖动滑块或输入数值。改变参数后，图形与读数同步更新。',l[5]?'可暂停、慢放或拖动进度条。调参后从初始状态重新演示。':'本实验按当前参数直接计算，调整参数即可比较不同状态。']
  }));
 }

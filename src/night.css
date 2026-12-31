@@ -1,0 +1,46 @@
+body.night{background:#060f17;color:#e5f5ff;--muted:#9bb5c9;--ink:#e4f5ff}
+body.night:before,body.night:after,.night .library-intro:after,.night .library-intro:before{display:none}
+.night :is(.site-header,.model-card,.category-entry,.experiment-panel,.mo-side,.mo-input,#mo-data div,.quiet-button,.mo-next a,select,input[type=number],.mo-hero,.mo-groups details,.mo-groups summary){background:#0e1e2e;color:#def4ff;border-color:#284257;box-shadow:none}
+.night :is(h1,h2,h3,.brand,.mo-input label,.model-picker,.mo-groups summary){color:#ecfaff}
+.night :is(p,footer,.library-heading span,.category-entry span,.experiment-breadcrumb,.mo-tip,#mo-data div){color:#9fbcd3}
+.night :is(a,[id=offline-status],#mo-data strong,.mo-time output,.directory-link){color:#59e3ef}
+.night :is(.model-entry,.primary-button,.brand-mark,.feature a){background:#50f2da;color:#03232a;border:0}
+.night .category-nav{counter-reset:ch}
+.night .category-entry{position:relative;padding-top:48px;min-height:104px;counter-increment:ch}
+.night .category-entry:before{content:counter(ch,decimal-leading-zero) '  /';position:absolute;top:17px;color:#6bdce4;font:13px monospace}
+.night .category-entry:after{content:'↗';position:absolute;top:13px;right:18px;color:#5adbe7}
+.night .category-entry:hover,.night .category-entry[aria-current],.night .model-card:hover{background:#122f3c;border-color:#43d7cc}
+.night .library-intro{background:none;padding:30px 0;min-height:0;display:block}
+.night .library-intro h1{font-size:clamp(32px,4vw,54px);margin:12px 0}
+.night .library-intro h1:after{content:'';display:inline-block;width:.18em;height:.18em;border-radius:50%;margin-left:.22em;background:#52ffdf}
+.night small,.feature small{font:12px monospace;letter-spacing:2px;color:#4ee1e4}
+.feature{padding:4%;display:flex;align-items:center;justify-content:space-between;border:1px solid #235066;border-radius:16px;margin-bottom:36px;background:radial-gradient(ellipse at 75% 55%,#09435c,transparent 52%),linear-gradient(120deg,#081724,#05151d);overflow:hidden}
+.feature h2{font-size:clamp(23px,2.6vw,38px);margin:18px 0}
+.feature a{display:inline-block;margin-top:20px;padding:14px 24px;text-decoration:none;border-radius:6px;font-weight:bold}
+.feature svg{width:48%;max-height:305px;filter:drop-shadow(0 0 8px #27d5ff70)}
+.night #mo-stage,.night .electric .motion-preview{background:radial-gradient(#24435b 1px,transparent 1px) 0 0/18px 18px,#081523;border:1px solid #264258}
+.night #mo-stage text,.night .electric .motion-preview text{font:17px system-ui;fill:#daf5ff}
+.night #mo-stage text.dark,.night .electric text.dark{fill:#132d37;font-size:13px}
+.night .motion-preview:not(.electric .motion-preview){background:#dae9ef}
+.night .mo-bar,.night .model-card-content,.night .page-heading,.night .header-actions,.night .mo-time{background:none}
+.night .mo-input input{accent-color:#42dfe6}
+.night .mo-side,.night .experiment-panel{border:1px solid #254458;padding:16px}
+.night [data-action]{cursor:pointer;touch-action:none}
+.night #mo-stage svg{touch-action:none;user-select:none}
+.night .tools{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.tools button{background:#142b40;color:#d4f4ff;border:1px solid #34546c;border-radius:6px;padding:9px 12px;min-height:44px}
+.tools button:hover,.tools button.active{background:#104361;border-color:#4edeea}
+.night .electric .category-nav{margin-top:40px}
+@media(max-width:700px){.feature{flex-direction:column-reverse;align-items:flex-start;padding:24px}.feature svg{width:100%}.night .category-entry{padding-top:38px}.night .category-entry:before{top:12px}}
+
+.night #mo-data{background:#0e1e2e}.night .mo-side h2{background:none}.night .mo-side label{color:white}
+
+body.night #page-root .feature a,body.night #page-root .model-entry,body.night #page-root .primary-button{color:#03232a}
+body.night .quiet-button,body.night .mo-next a{color:#d8f5ff}
+.night .tools button{font-size:14px;padding:8px 10px}
+body.night .library-heading{border-color:#254254}
+.night .mo-bar{padding:0 0 8px}
+.night .mo-tip{background:#132737}
+.night #mo-stage .needle{transition:transform .38s cubic-bezier(.2,1.4,.5,1)}
+.night .experiment-panel:fullscreen{overflow:auto}
+.night .model-card:has(.meter-art) .motion-preview{background:#081523}
